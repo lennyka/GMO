@@ -1,4 +1,5 @@
-./__pycache__
-./NN_cars
+__pycache__/
+NN_cars/
+results/
 PROJECT_DOCUMENTATION.md
 document_pdf.pdf

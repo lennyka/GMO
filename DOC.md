@@ -1,0 +1,434 @@
+# GP Car Racing - Documentation
+
+A Genetic Programming project to evolve car controllers for autonomous racing.
+Based on Ebner & Tiede's paper "Evolving Driving Controllers using Genetic Programming".
+
+## Table of Contents
+
+1. [Project Overview](#project-overview)
+2. [Installation](#installation)
+3. [Quick Start](#quick-start)
+4. [Project Structure](#project-structure)
+5. [How It Works](#how-it-works)
+6. [Configuration](#configuration)
+7. [Command Line Options](#command-line-options)
+8. [Results and Plotting](#results-and-plotting)
+9. [Extending the Project](#extending-the-project)
+
+---
+
+## Project Overview
+
+This project uses **Genetic Programming (GP)** to evolve controllers for simulated racing cars. Each car has two GP expression trees:
+
+1. **Steering Tree**: Outputs steering command (-1 to +1)
+2. **Throttle Tree**: Outputs throttle/brake command (-1 to +1)
+
+The inputs to these trees are:
+- **9 distance sensors** (S0-S8): Measure distance to track boundaries
+- **Speed sensor**: Current car velocity (normalized)
+
+The GP algorithm evolves these trees over multiple generations, selecting and breeding the best performers.
+
+---
+
+## Installation
+
+### Requirements
+
+- Python 3.8+
+- pip
+
+### Setup
+
+```bash
+# Navigate to project directory
+cd car_project
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+Dependencies:
+- `numpy` - Numerical operations
+- `pygame` - Real-time visualization
+- `matplotlib` - Plotting results
+- `Pillow` - Image handling
+
+---
+
+## Quick Start
+
+### Basic Training Run
+
+```bash
+# Run with default settings (100 population, 50 generations, all 5 tracks)
+python main.py
+```
+
+### Quick Test Run
+
+```bash
+# Smaller population, fewer generations, single track
+python main.py --pop 20 --gen 10 --tracks oval
+```
+
+### Training with Visualization
+
+```bash
+# Watch the cars race during training
+python main.py --pop 50 --gen 20 --viz
+```
+
+### Replay Best Individual
+
+```bash
+# After training, replay the best car
+python main.py --pop 50 --gen 20 --replay
+```
+
+### Load and Replay Saved Individual
+
+```bash
+# Load a previously saved individual
+python main.py --load best_individual.pkl --replay
+```
+
+### Generate Plots from Results
+
+```bash
+# Plot results from a training run
+python main.py --plot results/run_20231215_143022
+```
+
+---
+
+## Project Structure
+
+```
+car_project/
+├── main.py                 # Main entry point
+├── config.py               # All configuration parameters
+├── requirements.txt        # Python dependencies
+├── DOC.md                  # This documentation
+│
+├── gp/                     # Genetic Programming module
+│   ├── __init__.py
+│   ├── primitives.py       # GP functions (add, mul, div) and terminals (sensors)
+│   ├── tree.py             # Tree representation and genetic operators
+│   ├── individual.py       # Individual (2 trees: steering + throttle)
+│   └── evolution.py        # Main evolution loop, logging
+│
+├── simulation/             # Car physics and track simulation
+│   ├── __init__.py
+│   ├── track.py            # Track generation and geometry
+│   ├── car.py              # Car physics, sensors, collision
+│   └── simulator.py        # Fitness evaluation
+│
+├── visualization/          # Pygame visualization and plotting
+│   ├── __init__.py
+│   ├── renderer.py         # Basic rendering utilities
+│   ├── trainer_viz.py      # Live training visualization
+│   └── plots.py            # Matplotlib plot generation
+│
+└── results/                # Saved results (created automatically)
+    └── run_YYYYMMDD_HHMMSS/
+        ├── fitness_history.csv
+        ├── run_config.json
+        └── *.png (plots)
+```
+
+---
+
+## How It Works
+
+### 1. Initialization
+
+The algorithm creates an initial population using **Ramped Half-and-Half**:
+- Half the trees are created with "full" method (all branches same depth)
+- Half with "grow" method (variable depth)
+- Tree depths range from 2 to 6
+
+### 2. Evaluation
+
+Each individual is evaluated on **all configured tracks**:
+
+1. Car starts at track's start position
+2. For up to 500 timesteps:
+   - Read sensor data (9 distance sensors + speed)
+   - Steering tree evaluates sensor data → steering command
+   - Throttle tree evaluates sensor data → throttle command
+   - Car physics updates position
+   - Check for collision with track boundary
+3. Calculate fitness based on:
+   - **Progress** (PRIMARY): How far around the track (0-1000 points)
+   - **Survival**: Bonus for staying alive longer (up to 200 points)
+   - **Laps**: Big bonus for completing full laps (10000 per lap)
+   - **Speed/Time**: Only rewarded AFTER completing a lap
+   - **Stuck Penalty**: Light penalty for truly stuck cars
+
+Fitness is **averaged across all tracks** to prevent overfitting.
+
+**Fitness Philosophy**: Distance is prioritized over speed. Cars are rewarded for survival and progress first. Speed bonuses are only given after proving ability to complete a lap (prevents "go fast and crash" strategies).
+
+### 3. Selection
+
+**Tournament Selection** (size 7 by default):
+- Randomly pick 7 individuals
+- Select the one with highest fitness
+- Repeat for each parent needed
+
+### 4. Reproduction
+
+**Crossover** (70% probability):
+- Select random subtree from each parent
+- Swap subtrees to create children
+
+**Mutation** (30% probability):
+- Select random node in tree
+- Replace with new random subtree
+
+### 5. Elitism
+
+Top 3 individuals survive unchanged to next generation.
+
+### 6. Repeat
+
+Continue for configured number of generations.
+
+---
+
+## Configuration
+
+All parameters are in `config.py`:
+
+### GP Parameters
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `POPULATION_SIZE` | 100 | Number of individuals |
+| `NUM_GENERATIONS` | 50 | Evolution iterations |
+| `TOURNAMENT_SIZE` | 7 | Selection pressure |
+| `CROSSOVER_PROB` | 0.7 | Crossover probability |
+| `MUTATION_PROB` | 0.3 | Mutation probability |
+| `ELITISM` | 3 | Best individuals preserved |
+| `MIN_TREE_DEPTH` | 2 | Initial tree minimum depth |
+| `MAX_TREE_DEPTH` | 6 | Initial tree maximum depth |
+
+### Simulation Parameters
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `MAX_STEPS_PER_EVALUATION` | 500 | Max timesteps per evaluation |
+| `STUCK_TIMEOUT` | 50 | Kill car if no progress |
+| `TRACKS_TO_USE` | all 5 | Which tracks to train on |
+
+### Car Physics
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `CAR_MAX_SPEED` | 8.0 | Maximum velocity |
+| `CAR_ACCELERATION` | 0.3 | Acceleration rate |
+| `CAR_FRICTION` | 0.98 | Drag coefficient |
+| `CAR_TURN_RATE` | 4.0 | Degrees per frame |
+
+### Sensors
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `NUM_SENSORS` | 9 | Number of distance sensors |
+| `SENSOR_ANGLES` | -90 to +90 | Sensor directions (degrees) |
+| `MAX_SENSOR_DISTANCE` | 120 | Maximum detection range (pixels) |
+| `SENSOR_STEP` | 8 | Ray marching step size |
+
+### Fitness Weights
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `FITNESS_PROGRESS_WEIGHT` | 1000 | Points per 100% progress (PRIMARY) |
+| `FITNESS_LAP_BONUS` | 10000 | Bonus per completed lap |
+| `FITNESS_SPEED_WEIGHT` | 50 | Speed bonus (only after lap completion) |
+| `FITNESS_LAP_TIME_BONUS` | 1000 | Fast lap bonus (only after lap completion) |
+| Survival Bonus | 200 | Points for staying alive (proportional to steps) |
+| Stuck Penalty | 200 | Penalty for avg speed < 0.3 |
+
+---
+
+## Command Line Options
+
+```
+python main.py [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--pop N` | Population size (default: 100) |
+| `--gen N` | Number of generations (default: 50) |
+| `--tracks T [T ...]` | Tracks to use: oval, left_turn, right_turn, chicane, complex |
+| `--viz` | Enable live visualization during training |
+| `--no-log` | Disable CSV results logging |
+| `--replay` | Replay best individual after evolution |
+| `--save FILE` | Save best individual to file (default: best_individual.pkl) |
+| `--load FILE` | Load and test a saved individual |
+| `--plot DIR` | Generate plots from results directory |
+
+### Examples
+
+```bash
+# Full training with visualization
+python main.py --pop 100 --gen 50 --viz --replay
+
+# Quick test on single track
+python main.py --pop 20 --gen 10 --tracks oval
+
+# Train on specific tracks
+python main.py --tracks oval chicane complex
+
+# Load and replay saved individual
+python main.py --load best_individual.pkl --replay --tracks oval
+
+# Generate plots from previous run
+python main.py --plot results/run_20231215_143022
+```
+
+---
+
+## Results and Plotting
+
+### Automatic Logging
+
+By default, each run creates a timestamped directory in `results/`:
+
+```
+results/run_20231215_143022/
+├── fitness_history.csv    # Per-generation statistics
+├── run_config.json        # Configuration used
+├── fitness_plot.png       # Best/avg/worst fitness
+├── progress_plot.png      # Track progress over time
+├── tree_size_plot.png     # Tree bloat monitoring
+└── time_plot.png          # Computation time per generation
+```
+
+### CSV Format
+
+`fitness_history.csv` contains:
+- `generation`: Generation number
+- `best_fitness`: Best fitness in population
+- `avg_fitness`: Average fitness
+- `worst_fitness`: Worst fitness
+- `best_laps`: Laps by best individual
+- `best_progress`: Track progress (0.0-1.0)
+- `avg_size`: Average tree size (nodes)
+- `time_seconds`: Time for this generation
+
+### Generating Plots
+
+```bash
+# From command line
+python main.py --plot results/run_20231215_143022
+
+# Or directly
+python -m visualization.plots results/run_20231215_143022
+```
+
+### Plot Types
+
+1. **Fitness Plot**: Shows best, average, and worst fitness over generations
+2. **Progress Plot**: Shows track completion percentage and laps
+3. **Tree Size Plot**: Monitors tree bloat (important for GP)
+4. **Time Plot**: Shows computation time per generation
+
+---
+
+## Extending the Project
+
+### Adding New Tracks
+
+Edit `simulation/track.py`:
+
+```python
+def create_my_track() -> Track:
+    # Define control points (centerline)
+    control_points = [
+        (100, 200), (200, 100), (400, 100), ...
+    ]
+
+    # Create track with width
+    track = Track("my_track")
+    track.create_from_control_points(control_points, width=60)
+    track.start_pos = (150, 200)
+    track.start_angle = 0
+
+    return track
+
+# Add to TRACK_GENERATORS
+TRACK_GENERATORS = {
+    ...,
+    "my_track": create_my_track
+}
+```
+
+### Adding New GP Primitives
+
+Edit `gp/primitives.py`:
+
+```python
+# Add new function
+def protected_sqrt(x):
+    return math.sqrt(abs(x))
+
+FUNCTIONS = {
+    ...,
+    "sqrt": (protected_sqrt, 1),  # (function, arity)
+}
+```
+
+### Adding New Sensors
+
+Edit `simulation/car.py` in the `get_sensor_data()` method.
+
+### Custom Fitness Function
+
+Edit `simulation/simulator.py` in the `calculate_fitness()` method.
+
+---
+
+## Visualization Controls
+
+During live visualization:
+
+| Key | Action |
+|-----|--------|
+| `SPACE` | Pause/Resume |
+| `S` | Toggle sensor display |
+| `+` / `-` | Speed up / Slow down |
+| `ESC` | Close visualization |
+
+---
+
+## Troubleshooting
+
+### "pygame not found"
+```bash
+pip install pygame
+```
+
+### "No module named 'gp'"
+Make sure you're running from the `car_project` directory.
+
+### Slow training
+- Reduce population size: `--pop 50`
+- Use fewer tracks: `--tracks oval`
+- Disable visualization: don't use `--viz`
+
+### Cars don't improve
+- Increase generations: `--gen 100`
+- Check fitness weights in `config.py`
+- Try different tracks
+
+---
+
+## References
+
+1. Ebner, M., & Tiede, T. (2009). "Evolving Driving Controllers using Genetic Programming"
+2. Koza, J. R. (1992). "Genetic Programming: On the Programming of Computers by Means of Natural Selection"

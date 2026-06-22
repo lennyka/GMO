@@ -1,0 +1,14 @@
+# GP Car Racing - Requirements
+# Install with: pip install -r requirements.txt
+
+# Core dependencies
+numpy>=1.20.0          # Numerical operations, array handling
+
+# Visualization
+pygame>=2.0.0          # Real-time graphics and car simulation display
+
+# Plotting (for fitness curves and analysis)
+matplotlib>=3.4.0      # Plotting evolution progress
+
+# Image generation (for track images)
+Pillow>=8.0.0          # PIL for saving track images
