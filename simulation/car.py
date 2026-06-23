@@ -83,31 +83,33 @@ class Car:
         self.alive = True
         self.sensor_distances = [MAX_SENSOR_DISTANCE] * NUM_SENSORS
 
-    def update(self, steering: float, throttle: float):
+    def update(self, steering: float, throttle: float, brake: float = 0.0):
         """
         Update car physics based on control inputs.
 
         Args:
             steering: Steering command [-1, 1] (left to right)
-            throttle: Throttle command [-1, 1] (brake to accelerate)
+            throttle: Throttle command [0, 1] (gas pedal)
+            brake: Brake command [0, 1] (brake pedal)
         """
         if not self.alive:
             return
 
         # =====================================================================
-        # 1. APPLY THROTTLE (acceleration/braking)
+        # 1. APPLY THROTTLE AND BRAKE (separate controls)
         # =====================================================================
+        # Apply throttle (acceleration)
         if throttle > 0:
-            # Accelerating
             self.velocity += throttle * CAR_ACCELERATION
-        elif throttle < 0:
-            # Braking (stronger effect than acceleration)
-            self.velocity += throttle * CAR_BRAKE_POWER
+
+        # Apply brake (deceleration) - stronger effect than acceleration
+        if brake > 0:
+            self.velocity -= brake * CAR_BRAKE_POWER
 
         # Apply friction (drag)
         self.velocity *= CAR_FRICTION
 
-        # Clamp velocity to valid range
+        # Clamp velocity to valid range (no reverse)
         self.velocity = max(0.0, min(CAR_MAX_SPEED, self.velocity))
 
         # =====================================================================

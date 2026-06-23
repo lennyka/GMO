@@ -59,6 +59,7 @@ class EvolutionStats:
     worst_fitness: float
     best_laps: int
     best_progress: float
+    best_speed: float  # Speed of best individual (distance/time)
     avg_size: float
     time_seconds: float
 
@@ -99,7 +100,7 @@ class ResultsLogger:
             writer = csv.writer(f)
             writer.writerow([
                 'generation', 'best_fitness', 'avg_fitness', 'worst_fitness',
-                'best_laps', 'best_progress', 'avg_size', 'time_seconds'
+                'best_laps', 'best_progress', 'best_speed', 'avg_size', 'time_seconds'
             ])
 
     def save_config(self, config: dict):
@@ -128,6 +129,7 @@ class ResultsLogger:
                 stats.worst_fitness,
                 stats.best_laps,
                 stats.best_progress,
+                stats.best_speed,
                 stats.avg_size,
                 stats.time_seconds
             ])
@@ -313,10 +315,10 @@ class GPEvolution:
                 if car.alive:
                     # Get sensor data and actions
                     sensor_data = car.get_sensor_data(track)
-                    steering, throttle = individual.get_actions(sensor_data)
+                    steering, throttle, brake = individual.get_actions(sensor_data)
 
                     # Update car
-                    car.update(steering, throttle)
+                    car.update(steering, throttle, brake)
                     car.check_collision(track)
 
                     if car.alive:
@@ -478,16 +480,19 @@ class GPEvolution:
             worst_fitness=min(fitnesses),
             best_laps=best_ind.laps_completed,
             best_progress=best_ind.avg_progress,
+            best_speed=best_ind.avg_speed,
             avg_size=sum(sizes) / len(sizes),
             time_seconds=elapsed_time
         )
 
     def print_progress(self, stats: EvolutionStats):
         """Print generation statistics."""
-        # Format lap info
+        # Format progress info (now can be > 1.0 for multiple laps)
         if stats.best_laps > 0:
-            lap_str = f"{stats.best_laps} laps"
+            # Show laps + fraction (e.g., "2.35 laps" for 2 laps + 35% of third)
+            lap_str = f"{stats.best_progress:.2f} laps"
         else:
+            # Show as percentage for less than 1 lap
             lap_str = f"{stats.best_progress:.1%} progress"
 
         print(
@@ -495,6 +500,7 @@ class GPEvolution:
             f"Best: {stats.best_fitness:8.1f} | "
             f"Avg: {stats.avg_fitness:8.1f} | "
             f"{lap_str:15} | "
+            f"Speed: {stats.best_speed:4.2f} | "
             f"Size: {stats.avg_size:5.1f} | "
             f"Time: {stats.time_seconds:.1f}s"
         )

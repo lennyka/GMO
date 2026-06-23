@@ -140,15 +140,15 @@ class Simulator:
 
             # ---------------------------------------------------------
             # 2. GET ACTIONS FROM GP CONTROLLER
-            # The GP trees output steering and throttle commands
+            # The GP trees output steering, throttle, and brake commands
             # ---------------------------------------------------------
-            steering, throttle = individual.get_actions(sensor_data)
+            steering, throttle, brake = individual.get_actions(sensor_data)
 
             # ---------------------------------------------------------
             # 3. UPDATE CAR PHYSICS
-            # Apply steering and throttle to move the car
+            # Apply steering, throttle, and brake to move the car
             # ---------------------------------------------------------
-            car.update(steering, throttle)
+            car.update(steering, throttle, brake)
 
             # ---------------------------------------------------------
             # 4. CHECK FOR COLLISION
@@ -162,12 +162,17 @@ class Simulator:
             # ---------------------------------------------------------
             # 5. TRACK PROGRESS
             # Calculate how far along the track the car has traveled
+            # Progress is within current lap (0.0 to 1.0)
             # ---------------------------------------------------------
             progress, checkpoint_idx = track.get_progress(car.get_position())
 
-            # Update maximum progress
-            if progress > result.max_progress:
-                result.max_progress = progress
+            # Calculate total progress including completed laps
+            # Each lap adds 1.0, current progress is fraction of current lap
+            current_lap_progress = result.laps_completed + progress
+
+            # Update maximum progress (now accounts for multiple laps)
+            if current_lap_progress > result.max_progress:
+                result.max_progress = current_lap_progress
                 stuck_counter = 0  # Reset stuck counter on progress
             else:
                 stuck_counter += 1
@@ -333,6 +338,9 @@ class Simulator:
         total_fitness = 0.0
         total_laps = 0
         total_progress = 0.0
+        total_distance = 0.0
+        total_time = 0
+        best_lap_time = 999999
 
         for track in tracks:
             # Run simulation on this track
@@ -345,15 +353,26 @@ class Simulator:
             # Accumulate stats for the individual
             total_laps += result.laps_completed
             total_progress += result.max_progress
+            total_distance += result.total_distance
+            total_time += result.steps_alive
+
+            # Track best lap time
+            if result.best_lap_steps < best_lap_time:
+                best_lap_time = result.best_lap_steps
 
         # Calculate averages
         num_tracks = len(tracks)
         avg_fitness = total_fitness / num_tracks
 
+        # Calculate average speed (distance / time)
+        avg_speed = total_distance / total_time if total_time > 0 else 0.0
+
         # Store stats in individual for later analysis
         individual.fitness = avg_fitness
         individual.laps_completed = total_laps
         individual.avg_progress = total_progress / num_tracks
+        individual.avg_speed = avg_speed
+        individual.best_lap_time = best_lap_time if best_lap_time < 999999 else 0
 
         return avg_fitness
 
@@ -394,8 +413,8 @@ class Simulator:
             # Call visualization callback
             callback(car, step, sensor_data)
 
-            steering, throttle = individual.get_actions(sensor_data)
-            car.update(steering, throttle)
+            steering, throttle, brake = individual.get_actions(sensor_data)
+            car.update(steering, throttle, brake)
 
             if car.check_collision(track):
                 result.crashed = True
@@ -404,8 +423,11 @@ class Simulator:
 
             progress, checkpoint_idx = track.get_progress(car.get_position())
 
-            if progress > result.max_progress:
-                result.max_progress = progress
+            # Calculate total progress including completed laps
+            current_lap_progress = result.laps_completed + progress
+
+            if current_lap_progress > result.max_progress:
+                result.max_progress = current_lap_progress
                 stuck_counter = 0
             else:
                 stuck_counter += 1

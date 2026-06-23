@@ -429,10 +429,10 @@ class ReplayVisualizer:
 
             # Get sensor data and actions
             sensor_data = car.get_sensor_data(track)
-            steering, throttle = individual.get_actions(sensor_data)
+            steering, throttle, brake = individual.get_actions(sensor_data)
 
             # Update car
-            car.update(steering, throttle)
+            car.update(steering, throttle, brake)
 
             # Check collision
             if car.check_collision(track):
