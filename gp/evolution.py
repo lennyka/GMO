@@ -30,7 +30,7 @@ import csv
 import json
 from datetime import datetime
 from typing import List, Tuple, Optional, Callable
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 import sys
 import os
@@ -73,13 +73,9 @@ class ResultsLogger:
     - run_config.json: Configuration used for this run
     """
 
+    # Initialization
     def __init__(self, output_dir: str = "results"):
-        """
-        Initialize the results logger.
 
-        Args:
-            output_dir: Directory to save results (created if doesn't exist)
-        """
         self.output_dir = output_dir
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.run_dir = os.path.join(output_dir, f"run_{self.timestamp}")
@@ -94,8 +90,8 @@ class ResultsLogger:
         # Initialize CSV with headers
         self._init_csv()
 
+    # Initialize CSV file with headers
     def _init_csv(self):
-        """Initialize CSV file with headers."""
         with open(self.csv_path, 'w', newline='') as f:
             writer = csv.writer(f)
             writer.writerow([
@@ -103,23 +99,14 @@ class ResultsLogger:
                 'best_laps', 'best_progress', 'best_speed', 'avg_size', 'time_seconds'
             ])
 
+    # Save configuration to JSON file
     def save_config(self, config: dict):
-        """
-        Save run configuration to JSON file.
-
-        Args:
-            config: Dictionary of configuration parameters
-        """
         with open(self.config_path, 'w') as f:
             json.dump(config, f, indent=2)
 
+    # Log statistics for one generation
     def log_generation(self, stats: EvolutionStats):
-        """
-        Log statistics for one generation.
 
-        Args:
-            stats: EvolutionStats object
-        """
         with open(self.csv_path, 'a', newline='') as f:
             writer = csv.writer(f)
             writer.writerow([
@@ -134,8 +121,8 @@ class ResultsLogger:
                 stats.time_seconds
             ])
 
+    # Get the path to this run's output directory
     def get_run_dir(self) -> str:
-        """Get the path to this run's output directory."""
         return self.run_dir
 
 
@@ -151,31 +138,17 @@ class GPEvolution:
     """
 
     def __init__(self,
-                 population_size: int = POPULATION_SIZE,
-                 num_generations: int = NUM_GENERATIONS,
-                 tournament_size: int = TOURNAMENT_SIZE,
-                 crossover_prob: float = CROSSOVER_PROB,
-                 mutation_prob: float = MUTATION_PROB,
-                 elitism: int = ELITISM,
-                 tracks: List[str] = None,
-                 verbose: bool = VERBOSE,
-                 visualize: bool = False,
-                 log_results: bool = True):
-        """
-        Initialize the evolution engine.
+                 population_size: int = POPULATION_SIZE,    # Number of individuals in population
+                 num_generations: int = NUM_GENERATIONS,    # Number of generations to evolve
+                 tournament_size: int = TOURNAMENT_SIZE,    # Tournament selection size
+                 crossover_prob: float = CROSSOVER_PROB,    # Crossover probability
+                 mutation_prob: float = MUTATION_PROB,      # Mutation probability
+                 elitism: int = ELITISM,                    # Number of best individuals to preserve
+                 tracks: List[str] = None,                  # List of track names to use
+                 verbose: bool = VERBOSE,                   # Whether to print progress
+                 visualize: bool = False,                   # Whether to show pygame visualization during training
+                 log_results: bool = True):                 # Whether to log results to CSV files
 
-        Args:
-            population_size: Number of individuals in population
-            num_generations: Number of generations to evolve
-            tournament_size: Tournament selection size
-            crossover_prob: Probability of applying crossover
-            mutation_prob: Probability of applying mutation
-            elitism: Number of best individuals to preserve
-            tracks: List of track names to use (default: all)
-            verbose: Whether to print progress
-            visualize: Whether to show pygame visualization during training
-            log_results: Whether to log results to CSV files
-        """
         self.population_size = population_size
         self.num_generations = num_generations
         self.tournament_size = tournament_size
@@ -214,13 +187,8 @@ class GPEvolution:
         # Callback for visualization (optional)
         self.generation_callback: Optional[Callable] = None
 
+    # Create initial population using ramped half-and-half
     def initialize_population(self):
-        """
-        Create initial population using ramped half-and-half.
-
-        This creates a diverse population with trees of varying
-        depths and structures.
-        """
         if self.verbose:
             print(f"Initializing population of {self.population_size} individuals...")
 
@@ -230,8 +198,8 @@ class GPEvolution:
             sizes = [ind.total_size() for ind in self.population]
             print(f"  Population created. Size range: {min(sizes)}-{max(sizes)} nodes")
 
+    # Initialize pygame visualizer if needed
     def _init_visualizer(self):
-        """Initialize pygame visualizer if needed."""
         if self.visualize and self.visualizer is None:
             try:
                 from visualization.trainer_viz import TrainingVisualizer
@@ -240,8 +208,8 @@ class GPEvolution:
                 print(f"Warning: Could not load visualization: {e}")
                 self.visualize = False
 
+    # Save run configuration to logger
     def _save_config(self):
-        """Save run configuration to logger."""
         if self.logger:
             config = {
                 "population_size": self.population_size,
@@ -255,16 +223,9 @@ class GPEvolution:
             }
             self.logger.save_config(config)
 
+    # Evaluate fitness of all individuals in the population
     def evaluate_population(self, generation: int = 0):
-        """
-        Evaluate fitness of all individuals in the population.
 
-        Each individual is tested on ALL tracks and receives
-        the average fitness score.
-
-        Args:
-            generation: Current generation number (for visualization)
-        """
         # If visualization is enabled, evaluate with live display
         if self.visualize and self.visualizer:
             self._evaluate_with_visualization(generation)
@@ -273,15 +234,8 @@ class GPEvolution:
             for individual in self.population:
                 self.simulator.evaluate_on_all_tracks(individual, self.tracks)
 
+    # Evaluate population with live pygame visualization
     def _evaluate_with_visualization(self, generation: int):
-        """
-        Evaluate population with live pygame visualization.
-
-        Shows all cars racing on the first track.
-
-        Args:
-            generation: Current generation number
-        """
         from simulation.car import Car
 
         # Use first track for visualization
@@ -339,10 +293,9 @@ class GPEvolution:
         for individual in self.population:
             self.simulator.evaluate_on_all_tracks(individual, self.tracks)
 
+    # Select an individual using tournament selection
     def tournament_select(self) -> Individual:
         """
-        Select an individual using tournament selection.
-
         Randomly choose TOURNAMENT_SIZE individuals and return the best one.
         This provides selection pressure while maintaining diversity.
 
@@ -358,13 +311,9 @@ class GPEvolution:
         # Return the one with highest fitness
         return max(tournament, key=lambda ind: ind.fitness)
 
+    # Select two parents for reproduction
     def select_parents(self) -> Tuple[Individual, Individual]:
-        """
-        Select two parents for reproduction.
 
-        Returns:
-            Tuple of two parent individuals
-        """
         parent1 = self.tournament_select()
         parent2 = self.tournament_select()
 
@@ -376,17 +325,9 @@ class GPEvolution:
 
         return parent1, parent2
 
+    # Create offspring from two parents using crossover and mutation
     def create_offspring(self, parent1: Individual, parent2: Individual) -> List[Individual]:
-        """
-        Create offspring from two parents using crossover and mutation.
 
-        Args:
-            parent1: First parent
-            parent2: Second parent
-
-        Returns:
-            List of offspring (1 or 2 individuals)
-        """
         offspring = []
 
         # ---------------------------------------------------------
@@ -410,28 +351,18 @@ class GPEvolution:
 
         return offspring
 
+    # Get the elite individuals (best N) from current population
     def get_elite(self) -> List[Individual]:
-        """
-        Get the elite individuals (best N) from current population.
 
-        These individuals will survive unchanged to the next generation.
-
-        Returns:
-            List of best individuals
-        """
         # Sort by fitness (descending)
         sorted_pop = sorted(self.population, key=lambda ind: ind.fitness, reverse=True)
 
         # Return copies of the elite
         return [ind.copy() for ind in sorted_pop[:self.elitism]]
 
+    # Create the next generation through selection and reproduction
     def evolve_generation(self) -> List[Individual]:
-        """
-        Create the next generation through selection and reproduction.
 
-        Returns:
-            New population for the next generation
-        """
         new_population = []
 
         # ---------------------------------------------------------
@@ -457,17 +388,9 @@ class GPEvolution:
 
         return new_population
 
+    # Compute statistics for the current generation
     def compute_statistics(self, generation: int, elapsed_time: float) -> EvolutionStats:
-        """
-        Compute statistics for the current generation.
 
-        Args:
-            generation: Current generation number
-            elapsed_time: Time taken for this generation
-
-        Returns:
-            EvolutionStats object
-        """
         fitnesses = [ind.fitness for ind in self.population]
         sizes = [ind.total_size() for ind in self.population]
 
@@ -485,8 +408,8 @@ class GPEvolution:
             time_seconds=elapsed_time
         )
 
+    # Print generation statistics
     def print_progress(self, stats: EvolutionStats):
-        """Print generation statistics."""
         # Format progress info (now can be > 1.0 for multiple laps)
         if stats.best_laps > 0:
             # Show laps + fraction (e.g., "2.35 laps" for 2 laps + 35% of third)
@@ -505,19 +428,9 @@ class GPEvolution:
             f"Time: {stats.time_seconds:.1f}s"
         )
 
+    # Run the full evolutionary process
     def run(self, callback: Callable = None) -> Individual:
-        """
-        Run the full evolutionary process.
-
-        This is the main entry point for evolution.
-
-        Args:
-            callback: Optional callback called each generation with
-                     (generation, population, best_individual)
-
-        Returns:
-            The best individual found
-        """
+        
         if self.verbose:
             print("=" * 70)
             print("STARTING GP EVOLUTION")
@@ -626,70 +539,9 @@ class GPEvolution:
 
         return self.best_individual
 
+    # Get fitness history for plotting
     def get_fitness_history(self) -> Tuple[List[float], List[float]]:
-        """
-        Get fitness history for plotting.
 
-        Returns:
-            Tuple of (best_fitness_list, avg_fitness_list)
-        """
         best = [s.best_fitness for s in self.history]
         avg = [s.avg_fitness for s in self.history]
         return best, avg
-
-
-# =============================================================================
-# CONVENIENCE FUNCTION
-# =============================================================================
-
-def evolve(population_size: int = POPULATION_SIZE,
-           num_generations: int = NUM_GENERATIONS,
-           tracks: List[str] = None,
-           verbose: bool = True) -> Individual:
-    """
-    Convenience function to run evolution with default parameters.
-
-    Args:
-        population_size: Number of individuals
-        num_generations: Number of generations
-        tracks: List of track names (default: all)
-        verbose: Print progress
-
-    Returns:
-        Best evolved individual
-    """
-    gp = GPEvolution(
-        population_size=population_size,
-        num_generations=num_generations,
-        tracks=tracks,
-        verbose=verbose
-    )
-
-    return gp.run()
-
-
-# =============================================================================
-# TESTING
-# =============================================================================
-
-if __name__ == "__main__":
-    print("=" * 70)
-    print("TESTING GP EVOLUTION ENGINE")
-    print("=" * 70)
-
-    # Run a short evolution for testing
-    print("\nRunning short evolution (10 individuals, 5 generations)...")
-    print("Using only oval track for speed.\n")
-
-    gp = GPEvolution(
-        population_size=10,
-        num_generations=5,
-        tracks=["oval"],  # Single track for faster testing
-        verbose=True
-    )
-
-    best = gp.run()
-
-    print("\n" + "=" * 70)
-    print("Evolution engine test complete!")
-    print("=" * 70)

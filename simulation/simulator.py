@@ -28,9 +28,8 @@ The fitness function has multiple components to guide evolution:
    - Prevents overfitting to a single track (key insight from paper)
 """
 
-import math
-from dataclasses import dataclass, field
-from typing import List, Dict, Tuple, Optional
+from dataclasses import dataclass
+from typing import List
 
 import sys
 import os
@@ -87,13 +86,12 @@ class Simulator:
     - Computing fitness scores
     """
 
+    # Evaluate a single individual on a single track
     def evaluate(self,
                  individual,
                  track: Track,
                  max_steps: int = MAX_STEPS_PER_EVALUATION) -> SimulationResult:
         """
-        Evaluate an individual on a single track.
-
         This is the core simulation loop:
         1. Reset car to track start
         2. For each step:
@@ -236,10 +234,9 @@ class Simulator:
 
         return result
 
+    # Convert simulation result to a fitness score
     def calculate_fitness(self, result: SimulationResult) -> float:
         """
-        Convert simulation result to a fitness score.
-
         Fitness Design Philosophy:
         - PRIORITIZE DISTANCE over speed (cars that go far are better)
         - Only reward speed AFTER completing a lap
@@ -252,12 +249,6 @@ class Simulator:
         3. Lap bonus: Big reward for completing laps
         4. Speed/Time bonus: ONLY if lap completed (conditional)
         5. Stuck penalty: Light penalty only for truly stuck cars
-
-        Args:
-            result: SimulationResult from evaluate()
-
-        Returns:
-            Fitness score (higher is better)
         """
         fitness = 0.0
 
@@ -318,10 +309,9 @@ class Simulator:
 
         return max(0.0, fitness)  # Don't allow negative fitness
 
+    # Evaluate an individual on multiple tracks and return average fitness
     def evaluate_on_all_tracks(self, individual, tracks: List[Track] = None) -> float:
         """
-        Evaluate an individual on multiple tracks and return average fitness.
-
         This is the main fitness function used during evolution.
         Testing on multiple tracks prevents overfitting to a single track.
 
@@ -376,32 +366,21 @@ class Simulator:
 
         return avg_fitness
 
+    # Run simulation with a callback for visualization
     def run_with_callback(self,
                           individual,
                           track: Track,
                           callback,
                           max_steps: int = MAX_STEPS_PER_EVALUATION) -> SimulationResult:
         """
-        Run simulation with a callback for visualization.
-
         The callback is called each step with (car, step, sensor_data).
         This allows real-time visualization of the simulation.
-
-        Args:
-            individual: The GP individual to evaluate
-            track: The track to run on
-            callback: Function called each step: callback(car, step, sensor_data)
-            max_steps: Maximum simulation steps
-
-        Returns:
-            SimulationResult with all metrics
         """
         result = SimulationResult(track_name=track.name)
 
         car = Car()
         car.reset(track.start_pos, track.start_angle)
 
-        last_progress = 0.0
         max_checkpoint_idx = 0
         lap_start_step = 0
         stuck_counter = 0
@@ -464,63 +443,3 @@ class Simulator:
             result.avg_speed = total_speed / result.steps_alive
 
         return result
-
-
-# =============================================================================
-# TESTING
-# =============================================================================
-
-if __name__ == "__main__":
-    print("=" * 60)
-    print("TESTING SIMULATOR")
-    print("=" * 60)
-
-    # Import Individual for testing
-    from gp.individual import create_random_individual
-
-    # Create simulator
-    sim = Simulator()
-
-    # Create a random individual
-    print("\n1. Creating random individual...")
-    individual = create_random_individual()
-    print(f"   {repr(individual)}")
-
-    # Test on single track
-    print("\n2. Testing on oval track...")
-    track = get_track("oval")
-    result = sim.evaluate(individual, track)
-
-    print(f"   Track: {result.track_name}")
-    print(f"   Progress: {result.max_progress:.1%}")
-    print(f"   Laps: {result.laps_completed}")
-    print(f"   Steps alive: {result.steps_alive}")
-    print(f"   Avg speed: {result.avg_speed:.2f}")
-    print(f"   Crashed: {result.crashed}")
-    print(f"   Stuck: {result.stuck}")
-
-    fitness = sim.calculate_fitness(result)
-    print(f"   Fitness: {fitness:.2f}")
-
-    # Test on all tracks
-    print("\n3. Testing on all tracks...")
-    avg_fitness = sim.evaluate_on_all_tracks(individual)
-    print(f"   Average fitness: {avg_fitness:.2f}")
-    print(f"   Total laps: {individual.laps_completed}")
-    print(f"   Avg progress: {individual.avg_progress:.1%}")
-
-    # Test multiple random individuals
-    print("\n4. Testing 10 random individuals...")
-    fitnesses = []
-    for i in range(10):
-        ind = create_random_individual()
-        fit = sim.evaluate_on_all_tracks(ind)
-        fitnesses.append(fit)
-        print(f"   Individual {i+1}: fitness={fit:.2f}, laps={ind.laps_completed}")
-
-    print(f"\n   Best fitness: {max(fitnesses):.2f}")
-    print(f"   Avg fitness: {sum(fitnesses)/len(fitnesses):.2f}")
-    print(f"   Worst fitness: {min(fitnesses):.2f}")
-
-    print("\n" + "=" * 60)
-    print("Simulator tests complete!")

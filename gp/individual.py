@@ -12,8 +12,8 @@ complex behaviors like "slow down before turns".
 """
 
 import random
-from typing import Dict, Tuple, Optional
-from dataclasses import dataclass, field
+from typing import Dict, Tuple
+from dataclasses import dataclass
 
 import sys
 import os
@@ -32,35 +32,26 @@ class Individual:
     - steering_tree: Computes steering direction [-1, 1]
     - throttle_tree: Computes acceleration [0, 1]
     - brake_tree: Computes braking [0, 1]
-
-    Attributes:
-        steering_tree: GP tree for steering output
-        throttle_tree: GP tree for throttle output (gas only)
-        brake_tree: GP tree for brake output
-        fitness: Fitness score (higher is better)
-        laps_completed: Total laps completed across all tracks
-        avg_progress: Average progress across all tracks
     """
-    steering_tree: Node
-    throttle_tree: Node
-    brake_tree: Node = None  # Optional for backwards compatibility
-    fitness: float = 0.0
+    steering_tree: Node         # GP tree for steering output
+    throttle_tree: Node         # GP tree for throttle output
+    brake_tree: Node = None     # GP tree for brake output (optional, can be None)
+    fitness: float = 0.0        # Fitness score (higher is better)
 
     # Additional statistics for analysis
-    laps_completed: int = 0
-    avg_progress: float = 0.0
-    best_lap_time: int = 0
-    avg_speed: float = 0.0  # Average speed of best performance
+    laps_completed: int = 0     # Total laps completed across all tracks
+    avg_progress: float = 0.0   # Average progress across all tracks (0.0 to 1.0)
+    best_lap_time: int = 0      # Best lap time in simulation steps (lower is better)
+    avg_speed: float = 0.0      # Average speed of best performance
 
+    # Initialization of brake_tree if not provided
     def __post_init__(self):
-        """Initialize brake tree if not provided (for backwards compatibility)."""
         if self.brake_tree is None:
             self.brake_tree = generate_grow(3)  # Create a small random brake tree
 
+    # Get actions from the individual's trees
     def get_actions(self, sensor_data: Dict[str, float]) -> Tuple[float, float, float]:
         """
-        Get steering, throttle, and brake commands given sensor data.
-
         Args:
             sensor_data: Dictionary mapping sensor names to values
                         {"S0": 0.5, "S1": 0.8, ..., "SPEED": 0.3}
@@ -84,13 +75,9 @@ class Individual:
 
         return steering, throttle, brake
 
+    # Create a deep copy of the individual
     def copy(self) -> 'Individual':
-        """
-        Create a deep copy of this individual.
 
-        Returns:
-            A new Individual with copied trees
-        """
         return Individual(
             steering_tree=self.steering_tree.copy(),
             throttle_tree=self.throttle_tree.copy(),
@@ -102,30 +89,23 @@ class Individual:
             avg_speed=self.avg_speed
         )
 
+    # Get total number of nodes in all three trees
     def total_size(self) -> int:
-        """
-        Get total number of nodes in all three trees.
 
-        Returns:
-            Combined node count
-        """
         return (self.steering_tree.size() +
                 self.throttle_tree.size() +
                 self.brake_tree.size())
 
+    # Get maximum depth of any tree
     def max_depth(self) -> int:
-        """
-        Get maximum depth of any tree.
 
-        Returns:
-            Maximum depth
-        """
         return max(self.steering_tree.depth(),
                    self.throttle_tree.depth(),
                    self.brake_tree.depth())
 
+    # Get a human-readable string representation of the individual
     def __str__(self) -> str:
-        """Human-readable representation."""
+
         return (
             f"Individual(fitness={self.fitness:.2f}, "
             f"laps={self.laps_completed}, "
@@ -136,6 +116,7 @@ class Individual:
             f"  Brake:    {self.brake_tree}"
         )
 
+    # Get a concise representation for debugging
     def __repr__(self) -> str:
         return (
             f"Individual(fitness={self.fitness:.2f}, "
@@ -143,12 +124,12 @@ class Individual:
             f"depth={self.max_depth()})"
         )
 
+    # Enable sorting individuals by fitness
     def __lt__(self, other: 'Individual') -> bool:
-        """Enable sorting by fitness (ascending)."""
         return self.fitness < other.fitness
 
+    # Enable sorting by fitness (descending)
     def __gt__(self, other: 'Individual') -> bool:
-        """Enable sorting by fitness (descending)."""
         return self.fitness > other.fitness
 
 
@@ -156,18 +137,9 @@ class Individual:
 # INDIVIDUAL CREATION FUNCTIONS
 # =============================================================================
 
+# Create a random individual with three trees
 def create_random_individual(method: str = "grow",
                              depth: int = MAX_TREE_DEPTH) -> Individual:
-    """
-    Create a random individual with three random trees.
-
-    Args:
-        method: Tree generation method ("full" or "grow")
-        depth: Tree depth
-
-    Returns:
-        A new random Individual
-    """
     if method == "full":
         steering = generate_full(depth)
         throttle = generate_full(depth)
@@ -179,25 +151,11 @@ def create_random_individual(method: str = "grow",
 
     return Individual(steering_tree=steering, throttle_tree=throttle, brake_tree=brake)
 
-
+# Create an initial population of individuals using ramped half-and-half
 def create_initial_population(size: int,
                               min_depth: int = MIN_TREE_DEPTH,
                               max_depth: int = MAX_TREE_DEPTH) -> list:
-    """
-    Create initial population using ramped half-and-half.
 
-    This generates a diverse population with:
-    - Trees of varying depths (ramped)
-    - Mix of full and grow methods (half-and-half)
-
-    Args:
-        size: Population size
-        min_depth: Minimum tree depth
-        max_depth: Maximum tree depth
-
-    Returns:
-        List of Individuals
-    """
     # Generate trees for steering, throttle, and brake separately
     steering_trees = ramped_half_and_half(size, min_depth, max_depth)
     throttle_trees = ramped_half_and_half(size, min_depth, max_depth)
@@ -219,20 +177,9 @@ def create_initial_population(size: int,
 # GENETIC OPERATORS FOR INDIVIDUALS
 # =============================================================================
 
+# Crossover two individuals to produce two offspring
 def crossover_individuals(parent1: Individual, parent2: Individual) -> Tuple[Individual, Individual]:
-    """
-    Perform crossover between two individuals.
 
-    Crossover is performed independently on all three trees.
-    This allows each tree to exchange genetic material.
-
-    Args:
-        parent1: First parent
-        parent2: Second parent
-
-    Returns:
-        Tuple of two offspring
-    """
     # Crossover steering trees
     steering1, steering2 = crossover(parent1.steering_tree, parent2.steering_tree)
 
@@ -248,34 +195,23 @@ def crossover_individuals(parent1: Individual, parent2: Individual) -> Tuple[Ind
 
     return child1, child2
 
-
+# Mutate an individual
 def mutate_individual(individual: Individual) -> Individual:
-    """
-    Mutate an individual.
 
-    Randomly chooses to mutate one of the three trees,
-    or multiple trees (with lower probability).
-
-    Args:
-        individual: The individual to mutate
-
-    Returns:
-        A new mutated individual
-    """
     # Create a copy to avoid modifying original
     mutated = individual.copy()
 
     # Decide which tree(s) to mutate
     choice = random.random()
 
-    if choice < 0.33:
-        # Mutate steering tree only (33% chance)
+    if choice < 0.3:
+        # Mutate steering tree only (30% chance)
         mutated.steering_tree = mutate(mutated.steering_tree)
-    elif choice < 0.66:
-        # Mutate throttle tree only (33% chance)
+    elif choice < 0.6:
+        # Mutate throttle tree only (30% chance)
         mutated.throttle_tree = mutate(mutated.throttle_tree)
-    elif choice < 0.90:
-        # Mutate brake tree only (24% chance)
+    elif choice < 0.9:
+        # Mutate brake tree only (30% chance)
         mutated.brake_tree = mutate(mutated.brake_tree)
     else:
         # Mutate all three trees (10% chance)
@@ -290,67 +226,3 @@ def mutate_individual(individual: Individual) -> Individual:
     mutated.avg_speed = 0.0
 
     return mutated
-
-
-# =============================================================================
-# TESTING
-# =============================================================================
-
-if __name__ == "__main__":
-    print("=" * 60)
-    print("TESTING INDIVIDUAL CLASS")
-    print("=" * 60)
-
-    # Create random individual
-    print("\n1. Creating random individual:")
-    ind = create_random_individual(method="grow", depth=4)
-    print(f"  {ind}")
-
-    # Test get_actions
-    print("\n2. Testing get_actions:")
-    sensor_data = {
-        "S0": 0.2, "S1": 0.4, "S2": 0.6, "S3": 0.8, "S4": 1.0,
-        "S5": 0.8, "S6": 0.6, "S7": 0.4, "S8": 0.2,
-        "SPEED": 0.5
-    }
-    steering, throttle = ind.get_actions(sensor_data)
-    print(f"  Steering: {steering:.4f}")
-    print(f"  Throttle: {throttle:.4f}")
-
-    # Test copy
-    print("\n3. Testing copy:")
-    copy_ind = ind.copy()
-    print(f"  Original: {repr(ind)}")
-    print(f"  Copy:     {repr(copy_ind)}")
-    print(f"  Same object? {ind is copy_ind}")
-
-    # Test crossover
-    print("\n4. Testing crossover:")
-    parent1 = create_random_individual()
-    parent2 = create_random_individual()
-    print(f"  Parent 1: {repr(parent1)}")
-    print(f"  Parent 2: {repr(parent2)}")
-
-    child1, child2 = crossover_individuals(parent1, parent2)
-    print(f"  Child 1:  {repr(child1)}")
-    print(f"  Child 2:  {repr(child2)}")
-
-    # Test mutation
-    print("\n5. Testing mutation:")
-    original = create_random_individual()
-    print(f"  Original: {original.steering_tree}")
-    mutated = mutate_individual(original)
-    print(f"  Mutated:  {mutated.steering_tree}")
-
-    # Test population creation
-    print("\n6. Testing population creation:")
-    population = create_initial_population(20, min_depth=2, max_depth=5)
-    print(f"  Created {len(population)} individuals")
-
-    sizes = [ind.total_size() for ind in population]
-    depths = [ind.max_depth() for ind in population]
-    print(f"  Size range: {min(sizes)} - {max(sizes)}")
-    print(f"  Depth range: {min(depths)} - {max(depths)}")
-
-    print("\n" + "=" * 60)
-    print("All tests passed!")

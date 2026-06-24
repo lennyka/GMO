@@ -7,7 +7,7 @@ to construct GP expression trees. Following Ebner & Tiede's approach:
 - Terminal nodes (arity 0): Sensors, speed, and random constants
 - Function nodes (arity 1-2): Mathematical operations
 
-The trees will output values in range [-1, 1] for steering and throttle.
+The trees will output values in range [-1, 1] for throttle and [0, 1] for steering and breaking.
 """
 
 import random
@@ -25,50 +25,37 @@ from config import ERC_MIN, ERC_MAX, NUM_SENSORS
 # Each function has a name, arity (number of arguments), and implementation
 # =============================================================================
 
+
 def add(a: float, b: float) -> float:
-    """Addition: a + b"""
     return a + b
 
-
 def sub(a: float, b: float) -> float:
-    """Subtraction: a - b"""
     return a - b
 
 
 def mul(a: float, b: float) -> float:
-    """Multiplication: a * b"""
     return a * b
 
 
 def protected_div(a: float, b: float) -> float:
-    """
-    Protected division: a / b
-
-    Returns 1.0 if divisor is too close to zero.
-    This prevents division by zero errors during evolution.
-    """
     if abs(b) < 1e-10:
         return 1.0
     return a / b
 
 
 def neg(a: float) -> float:
-    """Negation: -a"""
     return -a
 
 
 def abs_val(a: float) -> float:
-    """Absolute value: |a|"""
     return abs(a)
 
 
 def max2(a: float, b: float) -> float:
-    """Maximum of two values: max(a, b)"""
     return max(a, b)
 
 
 def min2(a: float, b: float) -> float:
-    """Minimum of two values: min(a, b)"""
     return min(a, b)
 
 
@@ -115,15 +102,9 @@ ERC_TERMINAL = "ERC"
 # All terminal types
 TERMINALS = SENSOR_TERMINALS + [SPEED_TERMINAL, ERC_TERMINAL]
 
-
-# =============================================================================
-# HELPER FUNCTIONS
-# =============================================================================
-
+# Get primitive by name
 def get_primitive(name: str) -> tuple:
     """
-    Get a primitive by name.
-
     Args:
         name: The primitive name (e.g., "add", "S0", "ERC")
 
@@ -137,48 +118,42 @@ def get_primitive(name: str) -> tuple:
         # Terminals have arity 0
         return (None, 0)
 
-
+# Get the arity of a primitive
 def get_arity(name: str) -> int:
-    """Get the arity of a primitive."""
+
     if name in FUNCTIONS:
         return FUNCTIONS[name][1]
     return 0  # Terminals have arity 0
 
-
+# Check if a primitive is a function (internal node)
 def is_function(name: str) -> bool:
-    """Check if a primitive is a function (internal node)."""
+
     return name in FUNCTIONS
 
-
+# Check if a primitive is a terminal (leaf node)
 def is_terminal(name: str) -> bool:
-    """Check if a primitive is a terminal (leaf node)."""
     return name in TERMINALS
 
-
+# Get a random function
 def get_random_function() -> str:
-    """Get a random function name."""
     return random.choice(FUNCTION_NAMES)
 
-
+# Get a random terminal
 def get_random_terminal() -> str:
-    """Get a random terminal name."""
     return random.choice(TERMINALS)
 
-
+# Generate an Ephemeral Random Constant (ERC) 
 def generate_erc() -> float:
     """
-    Generate an Ephemeral Random Constant (ERC).
-
     ERCs are random constants that are generated once when the node
     is created and remain constant throughout the tree's lifetime.
     """
     return random.uniform(ERC_MIN, ERC_MAX)
 
 
+# Evaluate a primitive given its name, arguments, and sensor data
 def evaluate_primitive(name: str, args: list, sensor_data: Dict[str, float]) -> float:
     """
-    Evaluate a primitive with given arguments.
-
     Args:
         name: The primitive name
         args: List of evaluated child values (for functions)
@@ -211,50 +186,3 @@ def evaluate_primitive(name: str, args: list, sensor_data: Dict[str, float]) -> 
 
     else:
         raise ValueError(f"Unknown primitive: {name}")
-
-
-# =============================================================================
-# PRIMITIVE SET SUMMARY
-# For documentation and debugging
-# =============================================================================
-
-def print_primitive_set():
-    """Print a summary of all available primitives."""
-    print("=" * 60)
-    print("GP PRIMITIVE SET FOR CAR RACING CONTROLLER")
-    print("=" * 60)
-
-    print("\nFUNCTIONS (Internal Nodes):")
-    print("-" * 40)
-    for name, (func, arity) in FUNCTIONS.items():
-        print(f"  {name:8} | arity: {arity} | {func.__doc__.strip()}")
-
-    print("\nTERMINALS (Leaf Nodes):")
-    print("-" * 40)
-    print(f"  Sensors: {', '.join(SENSOR_TERMINALS)}")
-    print(f"  Speed:   {SPEED_TERMINAL}")
-    print(f"  ERC:     {ERC_TERMINAL} (random constant in [{ERC_MIN}, {ERC_MAX}])")
-
-    print("\n" + "=" * 60)
-
-
-if __name__ == "__main__":
-    # Test the primitives
-    print_primitive_set()
-
-    # Test function evaluation
-    print("\nTesting primitives:")
-    print(f"  add(3, 5) = {add(3, 5)}")
-    print(f"  sub(10, 4) = {sub(10, 4)}")
-    print(f"  mul(3, 4) = {mul(3, 4)}")
-    print(f"  div(10, 3) = {protected_div(10, 3):.4f}")
-    print(f"  div(10, 0) = {protected_div(10, 0)} (protected)")
-    print(f"  neg(5) = {neg(5)}")
-    print(f"  abs(-7) = {abs_val(-7)}")
-    print(f"  max(3, 8) = {max2(3, 8)}")
-    print(f"  min(3, 8) = {min2(3, 8)}")
-
-    # Test ERC generation
-    print("\nSample ERCs:")
-    for i in range(5):
-        print(f"  ERC {i+1}: {generate_erc():.4f}")

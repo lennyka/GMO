@@ -6,9 +6,6 @@ The system automatically generates:
 - Inner and outer boundaries
 - Checkpoints for progress tracking
 - Visual rendering data
-
-Based on Ebner & Tiede's paper: cars should be trained on multiple
-tracks to prevent overfitting.
 """
 
 import math
@@ -19,30 +16,25 @@ from typing import List, Tuple, Optional
 Point = Tuple[float, float]
 
 
+# Normalization and vector math utilities
 def normalize(v: Tuple[float, float]) -> Tuple[float, float]:
-    """Normalize a 2D vector."""
     length = math.sqrt(v[0]**2 + v[1]**2)
     if length < 1e-10:
         return (0.0, 0.0)
     return (v[0] / length, v[1] / length)
 
-
+# Perpendicular vector (90 degrees rotation)
 def perpendicular(v: Tuple[float, float]) -> Tuple[float, float]:
-    """Get perpendicular vector (rotate 90 degrees)."""
     return (-v[1], v[0])
 
-
+# Linear interpolation between two points
 def lerp_points(p1: Point, p2: Point, t: float) -> Point:
-    """Linear interpolation between two points."""
     return (p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1]))
 
-
+# Generate a smooth centerline using Catmull-Rom spline interpolation
 def generate_smooth_centerline(control_points: List[Point],
                                 points_per_segment: int = 8) -> List[Point]:
-    """
-    Generate a smooth centerline using Catmull-Rom spline interpolation.
-    This creates a smooth curve passing through all control points.
-    """
+
     if len(control_points) < 2:
         return control_points
 
@@ -77,7 +69,7 @@ def generate_smooth_centerline(control_points: List[Point],
 
 class Track:
     """
-    A race track defined by a centerline with automatic boundary generation.
+    A race track defined by a centerline with automatic boundary generation
 
     Attributes:
         name: Track identifier
@@ -91,24 +83,15 @@ class Track:
         total_length: Total track length in pixels
     """
 
+    # Initialization of the track
     def __init__(self,
-                 name: str,
-                 control_points: List[Point],
-                 width: float = 80,
-                 start_pos: Optional[Point] = None,
-                 start_angle: float = 0,
-                 smooth: bool = True):
-        """
-        Initialize a track.
+                 name: str,                                 # Track name
+                 control_points: List[Point],               # Key points defining track shape
+                 width: float = 80,                         # Track width in pixels
+                 start_pos: Optional[Point] = None,         # Starting position (defaults to first centerline point)
+                 start_angle: float = 0,                    # Starting angle in degrees            
+                 smooth: bool = True):                      # If True, smooth the centerline using splines
 
-        Args:
-            name: Track name
-            control_points: Key points defining track shape
-            width: Track width in pixels
-            start_pos: Starting position (defaults to first centerline point)
-            start_angle: Starting angle in degrees
-            smooth: If True, smooth the centerline using splines
-        """
         self.name = name
         self.width = width
         self.half_width = width / 2
@@ -139,8 +122,8 @@ class Track:
         self._centerline_np = np.array(self.centerline)
         self._half_width_sq = self.half_width ** 2
 
+    # Generate inner and outer boundaries based on centerline and width
     def _generate_boundaries(self) -> Tuple[List[Point], List[Point]]:
-        """Generate inner and outer track boundaries from centerline."""
         inner = []
         outer = []
         n = len(self.centerline)
@@ -173,11 +156,9 @@ class Track:
 
         return inner, outer
 
+    # Generate checkpoints along the track for progress tracking
     def _generate_checkpoints(self, checkpoint_interval: int = 10) -> List[Tuple[Point, Point]]:
-        """
-        Generate checkpoint gates perpendicular to the track.
-        Each checkpoint is a line segment (inner_point, outer_point).
-        """
+
         checkpoints = []
         n = len(self.centerline)
 
@@ -189,8 +170,8 @@ class Track:
 
         return checkpoints
 
+    # Calculate total track length along centerline
     def _calculate_length(self) -> float:
-        """Calculate total track length along centerline."""
         total = 0.0
         n = len(self.centerline)
         for i in range(n):
@@ -199,8 +180,8 @@ class Track:
             total += math.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
         return total
 
+    # Precompute cumulative distances along centerline for progress calculation
     def _compute_cumulative_distances(self) -> List[float]:
-        """Precompute cumulative distances along centerline for progress calculation."""
         distances = [0.0]
         for i in range(1, len(self.centerline)):
             p1 = self.centerline[i - 1]
@@ -209,10 +190,9 @@ class Track:
             distances.append(distances[-1] + dist)
         return distances
 
+    # Calculate progress along track (0.0 to 1.0) and nearest centerline index
     def get_progress(self, position: Point) -> Tuple[float, int]:
         """
-        Calculate progress along track (0.0 to 1.0) and nearest centerline index.
-
         Args:
             position: Car position (x, y)
 
@@ -234,13 +214,9 @@ class Track:
 
         return progress, nearest_idx
 
+    # Check if a position is on the track (between inner and outer boundaries)
     def is_on_track(self, position: Point) -> bool:
-        """
-        Check if a position is on the track (between inner and outer boundaries).
-        Uses distance to nearest centerline point.
-
-        Optimized: Uses pre-computed numpy array for fast vectorized distance calculation.
-        """
+        
         # Vectorized distance calculation using pre-computed centerline array
         diff = self._centerline_np - position
         dist_sq = diff[:, 0]**2 + diff[:, 1]**2
@@ -248,44 +224,6 @@ class Track:
 
         # Check if within track width (using pre-computed squared value)
         return min_dist_sq <= self._half_width_sq
-
-    def distance_to_boundary(self, position: Point, angle: float) -> float:
-        """
-        Cast a ray from position at given angle, return distance to track boundary.
-        Used for car sensors.
-
-        Args:
-            position: Starting point (x, y)
-            angle: Ray angle in radians
-
-        Returns:
-            Distance to boundary (max 200 pixels)
-        """
-        max_distance = 200
-        step = 3  # Ray marching step size
-
-        # Ray direction
-        dx = math.cos(angle)
-        dy = math.sin(angle)
-
-        # March along ray
-        for dist in range(0, max_distance, step):
-            test_x = position[0] + dx * dist
-            test_y = position[1] + dy * dist
-
-            if not self.is_on_track((test_x, test_y)):
-                return dist
-
-        return max_distance
-
-    def get_direction_at(self, index: int) -> float:
-        """Get track direction (angle in radians) at centerline index."""
-        n = len(self.centerline)
-        curr = self.centerline[index]
-        next_pt = self.centerline[(index + 1) % n]
-
-        return math.atan2(next_pt[1] - curr[1], next_pt[0] - curr[0])
-
 
 # =============================================================================
 # TRACK DEFINITIONS
@@ -403,10 +341,7 @@ def create_figure_eight(center: Point = (450, 325),
     return points
 
 
-# =============================================================================
 # PRE-DEFINED TRACKS
-# =============================================================================
-
 TRACK_DEFINITIONS = {
     "oval": {
         "control_points": create_oval_track(),
@@ -440,9 +375,8 @@ TRACK_DEFINITIONS = {
     }
 }
 
-
+# Convenience function to get a Track object by name
 def get_track(name: str) -> Track:
-    """Get a track by name."""
     if name not in TRACK_DEFINITIONS:
         raise ValueError(f"Unknown track: {name}. Available: {list(TRACK_DEFINITIONS.keys())}")
 
@@ -460,35 +394,9 @@ def get_track(name: str) -> Track:
         start_angle=defn["start_angle"]
     )
 
-
+# Convenience function to get all Track objects
 def get_all_tracks() -> List[Track]:
-    """Get all defined tracks for training."""
     return [get_track(name) for name in TRACK_DEFINITIONS.keys()]
 
 
-# For convenience
 TRACKS = list(TRACK_DEFINITIONS.keys())
-
-
-if __name__ == "__main__":
-    # Test track creation
-    print("Testing track system...")
-
-    for name in TRACKS:
-        track = get_track(name)
-        print(f"\n{track.name}:")
-        print(f"  Centerline points: {len(track.centerline)}")
-        print(f"  Width: {track.width}")
-        print(f"  Total length: {track.total_length:.1f} pixels")
-        print(f"  Checkpoints: {len(track.checkpoints)}")
-        print(f"  Start: {track.start_pos}, angle: {track.start_angle}°")
-
-        # Test progress calculation
-        progress, idx = track.get_progress(track.start_pos)
-        print(f"  Progress at start: {progress:.2%}")
-
-        # Test on-track detection
-        on_track = track.is_on_track(track.start_pos)
-        print(f"  Start position on track: {on_track}")
-
-    print("\nAll tracks created successfully!")
