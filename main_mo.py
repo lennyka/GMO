@@ -35,9 +35,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gp_mo.nsga2 import NSGA2Evolution
 from visualization.pareto_viz import plot_pareto_front, plot_pareto_3d
 
-
+# Run NSGA-II from scratch implementation
 def run_nsga2_scratch(args):
-    """Run NSGA-II from scratch implementation."""
     print("\n" + "=" * 70)
     print("Running NSGA-II (from scratch)")
     print("=" * 70)
@@ -53,9 +52,8 @@ def run_nsga2_scratch(args):
     pareto_front = nsga2.run()
     return pareto_front, nsga2.run_dir
 
-
+# Run NSGA-II using DEAP implementation
 def run_nsga2_deap(args):
-    """Run NSGA-II using DEAP."""
     try:
         from gp_mo.nsga2_deap import NSGA2DEAP
     except ImportError as e:
@@ -78,9 +76,8 @@ def run_nsga2_deap(args):
     pareto_front = nsga2.run()
     return pareto_front, nsga2.run_dir
 
-
+# Compare scratch vs DEAP implementations
 def compare_implementations(args):
-    """Compare scratch vs DEAP implementations."""
     print("\n" + "=" * 70)
     print("COMPARING NSGA-II IMPLEMENTATIONS")
     print("=" * 70)
@@ -112,9 +109,8 @@ def compare_implementations(args):
 
     return pareto_scratch, pareto_deap
 
-
+# Plot Pareto front from saved results
 def plot_results(results_dir):
-    """Plot Pareto front from saved results."""
     # Load Pareto front
     pkl_path = os.path.join(results_dir, "pareto_front.pkl")
 
@@ -133,9 +129,8 @@ def plot_results(results_dir):
 
     print(f"Plots saved to {results_dir}")
 
-
+# Replay a solution from the Pareto front
 def replay_solution(results_dir, solution_idx):
-    """Replay a solution from the Pareto front."""
     from visualization.renderer import Renderer
     from simulation.track import get_track
     from simulation.car import Car
@@ -214,7 +209,6 @@ def replay_solution(results_dir, solution_idx):
             break
 
     renderer.close()
-
 
 def main():
     parser = argparse.ArgumentParser(

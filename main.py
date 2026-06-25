@@ -36,9 +36,8 @@ from gp.individual import Individual
 from simulation.track import get_track, get_all_tracks, TRACKS
 from simulation.simulator import Simulator
 
-
+# Parse command line arguments
 def parse_args():
-    """Parse command line arguments."""
     parser = argparse.ArgumentParser(
         description="Evolve car controllers using Genetic Programming",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -101,17 +100,9 @@ Examples:
 
     return parser.parse_args()
 
-
+# Run evolution and return the best individual
 def run_evolution(args) -> Individual:
-    """
-    Run the GP evolution process.
-
-    Args:
-        args: Command line arguments
-
-    Returns:
-        Best evolved individual
-    """
+    
     print("=" * 70)
     print("GP CAR RACING - GENETIC PROGRAMMING EVOLUTION")
     print("=" * 70)
@@ -148,15 +139,9 @@ def run_evolution(args) -> Individual:
 
     return best, gp
 
-
+# Replay an individual on tracks with visualization
 def replay_individual(individual: Individual, tracks: list):
-    """
-    Replay an individual on tracks with visualization.
 
-    Args:
-        individual: The GP individual to replay
-        tracks: List of track names to replay on
-    """
     try:
         from visualization.renderer import ReplayVisualizer
     except ImportError:
@@ -184,23 +169,13 @@ def replay_individual(individual: Individual, tracks: list):
 
     visualizer.close()
 
-
+# Load a saved individual from file
 def load_individual(filepath: str) -> Individual:
-    """
-    Load a saved individual from file.
-
-    Args:
-        filepath: Path to the pickle file
-
-    Returns:
-        Loaded Individual
-    """
     with open(filepath, 'rb') as f:
         return pickle.load(f)
 
-
+# Print detailed information about an individual
 def print_individual_info(individual: Individual):
-    """Print detailed information about an individual."""
     print("\n" + "=" * 70)
     print("BEST INDIVIDUAL DETAILS")
     print("=" * 70)
@@ -213,15 +188,8 @@ def print_individual_info(individual: Individual):
     print(f"  {individual.throttle_tree}")
     print("=" * 70)
 
-
+# Test an individual on all tracks and print results
 def test_individual(individual: Individual, tracks: list):
-    """
-    Test an individual on tracks and print results.
-
-    Args:
-        individual: The GP individual to test
-        tracks: List of track names
-    """
     print("\n" + "=" * 70)
     print("TESTING INDIVIDUAL ON ALL TRACKS")
     print("=" * 70)
@@ -248,7 +216,6 @@ def test_individual(individual: Individual, tracks: list):
 
 
 def main():
-    """Main entry point."""
     args = parse_args()
 
     # If plotting results from a saved run
