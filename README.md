@@ -10,19 +10,28 @@ Based on Ebner & Tiede's paper "Evolving Driving Controllers using Genetic Progr
 3. [Quick Start](#quick-start)
 4. [Project Structure](#project-structure)
 5. [How It Works](#how-it-works)
-6. [Configuration](#configuration)
-7. [Command Line Options](#command-line-options)
-8. [Results and Plotting](#results-and-plotting)
-9. [Extending the Project](#extending-the-project)
+6. [Multi-Objective Optimization (NSGA-II)](#multi-objective-optimization-nsga-ii)
+7. [Configuration](#configuration)
+8. [Command Line Options](#command-line-options)
+9. [Results and Plotting](#results-and-plotting)
+10. [Extending the Project](#extending-the-project)
 
 ---
 
 ## Project Overview
 
-This project uses **Genetic Programming (GP)** to evolve controllers for simulated racing cars. Each car has two GP expression trees:
+This project uses **Genetic Programming (GP)** to evolve controllers for simulated racing cars.
 
+### Single-Objective Mode (`main.py`)
+Each car has two GP expression trees:
 1. **Steering Tree**: Outputs steering command (-1 to +1)
 2. **Throttle Tree**: Outputs throttle/brake command (-1 to +1)
+
+### Multi-Objective Mode (`main_mo.py`)
+Each car has three GP expression trees:
+1. **Steering Tree**: Outputs steering command (-1 to +1)
+2. **Throttle Tree**: Outputs throttle command (0 to +1)
+3. **Brake Tree**: Outputs brake command (0 to +1)
 
 The inputs to these trees are:
 - **9 distance sensors** (S0-S8): Measure distance to track boundaries
@@ -107,17 +116,25 @@ python main.py --plot results/run_20231215_143022
 
 ```
 car_project/
-├── main.py                 # Main entry point
+├── main.py                 # Single-objective entry point
+├── main_mo.py              # Multi-objective entry point (NSGA-II)
 ├── config.py               # All configuration parameters
 ├── requirements.txt        # Python dependencies
-├── DOC.md                  # This documentation
+├── README.md               # This documentation
+├── WORKFLOW.md             # Detailed workflow explanation
 │
-├── gp/                     # Genetic Programming module
+├── gp/                     # Single-objective GP module
 │   ├── __init__.py
 │   ├── primitives.py       # GP functions (add, mul, div) and terminals (sensors)
 │   ├── tree.py             # Tree representation and genetic operators
 │   ├── individual.py       # Individual (2 trees: steering + throttle)
 │   └── evolution.py        # Main evolution loop, logging
+│
+├── gp_mo/                  # Multi-objective GP module (NSGA-II)
+│   ├── __init__.py
+│   ├── mo_individual.py    # Individual (3 trees: steering + throttle + brake)
+│   ├── nsga2.py            # NSGA-II implementation from scratch
+│   └── nsga2_deap.py       # Alternative NSGA-II using DEAP library
 │
 ├── simulation/             # Car physics and track simulation
 │   ├── __init__.py
@@ -195,6 +212,93 @@ Top 3 individuals survive unchanged to next generation.
 ### 6. Repeat
 
 Continue for configured number of generations.
+
+---
+
+## Multi-Objective Optimization (NSGA-II)
+
+The `gp_mo/` module implements **NSGA-II** (Non-dominated Sorting Genetic Algorithm II) for multi-objective optimization.
+
+### Three Objectives
+
+Instead of a single fitness score, each individual is evaluated on **3 objectives** (all maximized):
+
+| Objective | Description |
+|-----------|-------------|
+| **Progress** | Average track progress across all tracks (0.0 to 1.0+) |
+| **Speed** | Average speed while alive |
+| **-TreeSize** | Negative total tree size (promotes simpler solutions) |
+
+### Three GP Trees
+
+Multi-objective individuals have **3 separate GP trees**:
+
+1. **Steering Tree**: Controls left/right steering (-1 to +1)
+2. **Throttle Tree**: Controls acceleration (clamped to 0 to +1)
+3. **Brake Tree**: Controls braking (clamped to 0 to +1)
+
+All trees receive the same inputs: 9 distance sensors + speed sensor.
+
+### NSGA-II Algorithm
+
+NSGA-II uses **Pareto dominance** instead of single fitness values:
+
+1. **Non-dominated Sorting**: Individuals are ranked into fronts
+   - Front 0: No individual dominates them (Pareto-optimal)
+   - Front 1: Only dominated by Front 0 individuals
+   - And so on...
+
+2. **Crowding Distance**: Within each front, individuals are scored by how "spread out" they are in objective space. Higher crowding distance = more unique trade-off.
+
+3. **Selection**: Tournament selection using (rank, crowding distance) comparison. Lower rank wins; ties broken by higher crowding distance.
+
+4. **Implicit Elitism**: Parents (N) + Offspring (N) are combined (2N), then the best N are selected. This preserves good solutions automatically.
+
+### Running Multi-Objective Evolution
+
+```bash
+# Basic run with NSGA-II
+python main_mo.py
+
+# Specify population and generations
+python main_mo.py --pop 100 --gen 50
+
+# Use specific tracks
+python main_mo.py --tracks oval chicane complex
+
+# Enable visualization
+python main_mo.py --pop 50 --gen 30 --viz
+
+# Replay best individual after evolution
+python main_mo.py --pop 50 --gen 30 --replay
+```
+
+### Command Line Options for `main_mo.py`
+
+| Option | Description |
+|--------|-------------|
+| `--pop N` | Population size (default: 100) |
+| `--gen N` | Number of generations (default: 50) |
+| `--tracks T [T ...]` | Tracks to use: oval, left_turn, right_turn, chicane, complex |
+| `--viz` | Enable live visualization during training |
+| `--replay` | Replay best individual after evolution |
+
+### Output
+
+The multi-objective evolution outputs:
+- **Pareto Front**: Set of non-dominated solutions with different trade-offs
+- **Best Individual**: Selected from Pareto front (highest progress)
+- **Saved Individual**: `best_individual.pkl` for replay
+
+### Example Pareto Front Trade-offs
+
+```
+Individual 1: Progress=0.95, Speed=3.2, TreeSize=45  (fast but complex)
+Individual 2: Progress=0.92, Speed=2.8, TreeSize=25  (balanced)
+Individual 3: Progress=0.85, Speed=2.5, TreeSize=12  (simple but slower)
+```
+
+Each solution represents a different trade-off - none dominates the others.
 
 ---
 
@@ -432,3 +536,4 @@ Make sure you're running from the `car_project` directory.
 
 1. Ebner, M., & Tiede, T. (2009). "Evolving Driving Controllers using Genetic Programming"
 2. Koza, J. R. (1992). "Genetic Programming: On the Programming of Computers by Means of Natural Selection"
+3. Deb, K., et al. (2002). "A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II"
