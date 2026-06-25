@@ -23,16 +23,15 @@ import pygame
 import math
 import sys
 import os
-from typing import List, Tuple, Optional, Dict
+from typing import List, Tuple, Dict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config import (
     WINDOW_WIDTH, WINDOW_HEIGHT, FPS,
-    CAR_WIDTH, CAR_LENGTH,
-    COLOR_BACKGROUND, COLOR_TRACK, COLOR_TRACK_BORDER,
+    CAR_LENGTH, COLOR_BACKGROUND, COLOR_TRACK, COLOR_TRACK_BORDER,
     COLOR_CAR_ALIVE, COLOR_CAR_BEST, COLOR_CAR_DEAD,
-    COLOR_SENSOR, COLOR_CHECKPOINT, COLOR_TEXT
+    COLOR_SENSOR, COLOR_TEXT
 )
 from simulation.track import Track
 from simulation.car import Car
@@ -46,14 +45,9 @@ class Renderer:
     and statistics display.
     """
 
+    # Initialize the renderer with default window size
     def __init__(self, width: int = WINDOW_WIDTH, height: int = WINDOW_HEIGHT):
-        """
-        Initialize the renderer.
 
-        Args:
-            width: Window width in pixels
-            height: Window height in pixels
-        """
         self.width = width
         self.height = height
         self.screen = None
@@ -68,8 +62,8 @@ class Renderer:
         # Initialize pygame
         self._init_pygame()
 
+    # Initialize pygame and create window
     def _init_pygame(self):
-        """Initialize pygame and create window."""
         pygame.init()
         self.screen = pygame.display.set_mode((self.width, self.height))
         pygame.display.set_caption("GP Car Racing - Evolution")
@@ -78,13 +72,9 @@ class Renderer:
         self.font_small = pygame.font.Font(None, 24)
         self.running = True
 
+    # Handle pygame events (keyboard, quit)
     def handle_events(self) -> bool:
-        """
-        Handle pygame events.
 
-        Returns:
-            False if window should close, True otherwise
-        """
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -105,13 +95,9 @@ class Renderer:
 
         return True
 
+    # Draw the track on the screen
     def draw_track(self, track: Track):
-        """
-        Draw the track on screen.
 
-        Args:
-            track: The Track object to draw
-        """
         # Fill background (grass)
         self.screen.fill(COLOR_BACKGROUND)
 
@@ -130,16 +116,10 @@ class Renderer:
         start_x, start_y = track.start_pos
         pygame.draw.circle(self.screen, (255, 0, 0), (int(start_x), int(start_y)), 8)
 
+    # Draw a single car on the screen
     def draw_car(self, car: Car, color: Tuple[int, int, int] = COLOR_CAR_ALIVE,
                  draw_sensors: bool = False):
-        """
-        Draw a car on screen.
 
-        Args:
-            car: The Car object to draw
-            color: RGB color tuple for the car
-            draw_sensors: Whether to draw sensor rays
-        """
         if not car.alive:
             color = COLOR_CAR_DEAD
 
@@ -162,13 +142,9 @@ class Renderer:
         if draw_sensors and self.show_sensors and car.alive:
             self.draw_sensors(car)
 
+    # Draw sensor rays for a car
     def draw_sensors(self, car: Car):
-        """
-        Draw sensor rays for a car.
-
-        Args:
-            car: The Car object whose sensors to draw
-        """
+      
         endpoints = car.get_sensor_endpoints()
 
         for (start, end) in endpoints:
@@ -181,14 +157,9 @@ class Renderer:
             pygame.draw.circle(self.screen, COLOR_SENSOR,
                              (int(end[0]), int(end[1])), 3)
 
+    # Draw multiple cars (for population visualization)
     def draw_multiple_cars(self, cars: List[Car], best_car: Car = None):
-        """
-        Draw multiple cars (for population visualization).
-
-        Args:
-            cars: List of Car objects
-            best_car: The best car to highlight (optional)
-        """
+        
         for car in cars:
             if car is best_car:
                 continue  # Draw best car last
@@ -199,13 +170,9 @@ class Renderer:
         if best_car:
             self.draw_car(best_car, COLOR_CAR_BEST, draw_sensors=True)
 
+    # Draw statistics overlay
     def draw_stats(self, stats: Dict):
-        """
-        Draw statistics overlay.
 
-        Args:
-            stats: Dictionary with statistics to display
-        """
         y = 10
         line_height = 25
 
@@ -223,70 +190,54 @@ class Renderer:
             self.screen.blit(surface, (10, y))
             y += line_height
 
+    # Draw control instructions at bottom of screen
     def draw_controls(self):
-        """Draw control instructions at bottom of screen."""
         controls = "SPACE: Pause | S: Sensors | +/-: Speed | ESC: Quit"
         surface = self.font_small.render(controls, True, COLOR_TEXT)
         self.screen.blit(surface, (10, self.height - 25))
 
+    # Draw generation information during evolution
     def draw_generation_info(self, generation: int, best_fitness: float,
                              avg_fitness: float, alive_count: int, total_count: int):
-        """
-        Draw generation information during evolution.
-
-        Args:
-            generation: Current generation number
-            best_fitness: Best fitness in population
-            avg_fitness: Average fitness in population
-            alive_count: Number of cars still alive
-            total_count: Total number of cars
-        """
+        
         stats = {
-            "Generation": generation,
-            "Best Fitness": best_fitness,
-            "Avg Fitness": avg_fitness,
-            "Alive": f"{alive_count}/{total_count}",
-            "Speed": f"{self.speed_multiplier}x",
-            "Paused": "Yes" if self.paused else "No"
+            "Generation": generation,                   # Current generation number
+            "Best Fitness": best_fitness,               # Best fitness in the population
+            "Avg Fitness": avg_fitness,                 # Average fitness in the population
+            "Alive": f"{alive_count}/{total_count}",    # Number of cars still alive
+            "Speed": f"{self.speed_multiplier}x",       # Current simulation speed multiplier
+            "Paused": "Yes" if self.paused else "No"    # Whether the simulation is paused
         }
         self.draw_stats(stats)
 
+    # Draw information during replay of best individual
     def draw_replay_info(self, track_name: str, step: int, laps: int,
                          progress: float, fitness: float):
-        """
-        Draw information during replay of best individual.
-
-        Args:
-            track_name: Name of current track
-            step: Current simulation step
-            laps: Laps completed
-            progress: Current progress percentage
-            fitness: Individual's fitness
-        """
+        
         stats = {
-            "Track": track_name,
-            "Step": step,
-            "Laps": laps,
-            "Progress": f"{progress:.1%}",
-            "Fitness": fitness
+            "Track": track_name,            # Name of the current track
+            "Step": step,                   # Current simulation step
+            "Laps": laps,                   # Number of laps completed
+            "Progress": f"{progress:.1%}",  # Current progress as a percentage
+            "Fitness": fitness              # Individual's fitness score
         }
         self.draw_stats(stats)
 
+    # Update the display and control frame rate
     def update(self):
-        """Update the display."""
         pygame.display.flip()
         self.clock.tick(FPS * self.speed_multiplier)
 
+    # Close the renderer and quit pygame
     def close(self):
-        """Close the renderer and pygame."""
         pygame.quit()
 
+    # Check if renderer is still running
     def is_running(self) -> bool:
-        """Check if renderer is still running."""
         return self.running
 
-    def is_paused(self) -> bool:
-        """Check if simulation is paused."""
+    # Check if simulation is paused
+    def is_paused(self) -> bool:        
         return self.paused
 
 
@@ -297,40 +248,25 @@ class EvolutionVisualizer:
     Shows all cars in the population racing on the track.
     """
 
+    # Initialize the visualizer with a specific track
     def __init__(self, track: Track):
-        """
-        Initialize the visualizer.
-
-        Args:
-            track: The track to display
-        """
         self.track = track
         self.renderer = Renderer()
         self.cars: List[Car] = []
         self.best_car_index = 0
 
+    # Setup cars for visualization
     def setup_cars(self, num_cars: int):
-        """
-        Create cars for visualization.
 
-        Args:
-            num_cars: Number of cars to create
-        """
         self.cars = []
         for _ in range(num_cars):
             car = Car()
             car.reset(self.track.start_pos, self.track.start_angle)
             self.cars.append(car)
 
+    # Update a specific car's state based on actions
     def update_car(self, index: int, steering: float, throttle: float):
-        """
-        Update a specific car.
 
-        Args:
-            index: Car index
-            steering: Steering command
-            throttle: Throttle command
-        """
         if 0 <= index < len(self.cars):
             car = self.cars[index]
             if car.alive:
@@ -338,19 +274,10 @@ class EvolutionVisualizer:
                 car.update_sensors(self.track)
                 car.check_collision(self.track)
 
+    # Render the current state of the evolution visualization
     def render(self, generation: int = 0, best_fitness: float = 0,
                avg_fitness: float = 0):
-        """
-        Render current state.
 
-        Args:
-            generation: Current generation
-            best_fitness: Best fitness
-            avg_fitness: Average fitness
-
-        Returns:
-            False if window closed, True otherwise
-        """
         if not self.renderer.handle_events():
             return False
 
@@ -376,8 +303,8 @@ class EvolutionVisualizer:
 
         return True
 
+    # Close the visualizer and renderer
     def close(self):
-        """Close the visualizer."""
         self.renderer.close()
 
 
@@ -386,23 +313,12 @@ class ReplayVisualizer:
     Visualizer for replaying a single individual on a track.
     """
 
+    # Initialize the replay visualizer
     def __init__(self):
-        """Initialize the replay visualizer."""
         self.renderer = Renderer()
 
+    # Replay an individual on a specific track with visualization
     def replay(self, individual, track: Track, max_steps: int = 1000) -> bool:
-        """
-        Replay an individual on a track with visualization.
-
-        Args:
-            individual: The GP individual to replay
-            track: The track to run on
-            max_steps: Maximum steps
-
-        Returns:
-            True if completed, False if window closed
-        """
-        from simulation.simulator import Simulator
 
         car = Car()
         car.reset(track.start_pos, track.start_angle)
@@ -456,59 +372,6 @@ class ReplayVisualizer:
 
         return True
 
+    # Close the replay visualizer and renderer
     def close(self):
-        """Close the visualizer."""
         self.renderer.close()
-
-
-# =============================================================================
-# TESTING
-# =============================================================================
-
-if __name__ == "__main__":
-    print("Testing visualization...")
-
-    from simulation.track import get_track
-
-    # Test basic rendering
-    track = get_track("oval")
-    renderer = Renderer()
-
-    # Create a test car
-    car = Car()
-    car.reset(track.start_pos, track.start_angle)
-
-    print("Showing track and car. Close window to exit.")
-    print("Controls: SPACE=pause, S=sensors, ESC=quit")
-
-    step = 0
-    while renderer.is_running():
-        if not renderer.handle_events():
-            break
-
-        if not renderer.is_paused():
-            # Simple test movement
-            car.update(steering=0.1, throttle=0.8)
-            car.update_sensors(track)
-
-            if car.check_collision(track):
-                car.reset(track.start_pos, track.start_angle)
-
-            step += 1
-
-        # Draw
-        renderer.draw_track(track)
-        renderer.draw_car(car, COLOR_CAR_BEST, draw_sensors=True)
-
-        stats = {
-            "Step": step,
-            "Speed": f"{car.velocity:.1f}",
-            "Angle": f"{car.angle:.1f}°",
-            "Sensors": "On" if renderer.show_sensors else "Off"
-        }
-        renderer.draw_stats(stats)
-        renderer.draw_controls()
-        renderer.update()
-
-    renderer.close()
-    print("Visualization test complete!")

@@ -13,7 +13,7 @@ Controls:
 
 import pygame
 import math
-from typing import List, Tuple, Optional
+from typing import List, Tuple
 
 import sys
 import os
@@ -38,14 +38,8 @@ class TrainingVisualizer:
     highlighting the best performer.
     """
 
+    # Initialize the training visualizer with window size and settings
     def __init__(self, width: int = WINDOW_WIDTH, height: int = WINDOW_HEIGHT):
-        """
-        Initialize the training visualizer.
-
-        Args:
-            width: Window width in pixels
-            height: Window height in pixels
-        """
         self.width = width
         self.height = height
         self.running = True
@@ -61,13 +55,8 @@ class TrainingVisualizer:
         self.font = pygame.font.Font(None, 36)
         self.font_small = pygame.font.Font(None, 24)
 
+    # Handle pygame events (keyboard, window close, etc.)
     def handle_events(self) -> bool:
-        """
-        Handle pygame events.
-
-        Returns:
-            False if window should close, True otherwise
-        """
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -88,17 +77,13 @@ class TrainingVisualizer:
 
         return True
 
+    # Check if the simulation is currently paused
     def is_paused(self) -> bool:
-        """Check if simulation is paused."""
         return self.paused
 
+    # Draw the track on the screen
     def draw_track(self, track: Track):
-        """
-        Draw the track on screen.
 
-        Args:
-            track: The Track object to draw
-        """
         # Fill background (grass)
         self.screen.fill(COLOR_BACKGROUND)
 
@@ -117,15 +102,9 @@ class TrainingVisualizer:
         start_x, start_y = track.start_pos
         pygame.draw.circle(self.screen, (255, 0, 0), (int(start_x), int(start_y)), 8)
 
+    # Draw a single car on the screen, optionally with sensors
     def draw_car(self, car: Car, color: Tuple[int, int, int], draw_sensors: bool = False):
-        """
-        Draw a car on screen.
 
-        Args:
-            car: The Car object to draw
-            color: RGB color tuple
-            draw_sensors: Whether to draw sensor rays
-        """
         if not car.alive:
             color = COLOR_CAR_DEAD
 
@@ -146,8 +125,8 @@ class TrainingVisualizer:
         if draw_sensors and self.show_sensors and car.alive:
             self._draw_sensors(car)
 
+    # Draw sensor rays for a car
     def _draw_sensors(self, car: Car):
-        """Draw sensor rays for a car."""
         endpoints = car.get_sensor_endpoints()
         for (start, end) in endpoints:
             pygame.draw.line(self.screen, COLOR_SENSOR,
@@ -156,17 +135,12 @@ class TrainingVisualizer:
             pygame.draw.circle(self.screen, COLOR_SENSOR,
                              (int(end[0]), int(end[1])), 2)
 
+    # Draw all cars, highlighting the best one
     def draw_cars(self, cars: List[Car], best_index: int = 0):
-        """
-        Draw all cars, highlighting the best one.
 
-        Args:
-            cars: List of Car objects
-            best_index: Index of the best car (drawn on top with sensors)
-        """
         # Find best alive car by velocity (higher speed = likely doing better)
         best_alive_idx = -1
-        best_velocity = -1
+        best_velocity = 0
         for i, car in enumerate(cars):
             if car.alive:
                 if car.velocity > best_velocity:
@@ -187,18 +161,10 @@ class TrainingVisualizer:
         if best_alive_idx >= 0:
             self.draw_car(cars[best_alive_idx], COLOR_CAR_BEST, draw_sensors=True)
 
+    # Draw statistics overlay
     def draw_stats(self, generation: int, best_fitness: float, avg_fitness: float,
                    alive_count: int = 0, total_count: int = 0):
-        """
-        Draw statistics overlay.
 
-        Args:
-            generation: Current generation number
-            best_fitness: Best fitness in population
-            avg_fitness: Average fitness in population
-            alive_count: Number of cars still alive
-            total_count: Total number of cars
-        """
         # Semi-transparent background
         stats_surface = pygame.Surface((260, 170))
         stats_surface.set_alpha(200)
@@ -223,25 +189,16 @@ class TrainingVisualizer:
             self.screen.blit(surface, (10, y))
             y += line_height
 
+    # Draw control instructions at the bottom of the screen
     def draw_controls(self):
-        """Draw control instructions at bottom of screen."""
         controls = "SPACE: Pause | S: Sensors | +/-: Speed | ESC: Close viz"
         surface = self.font_small.render(controls, True, COLOR_TEXT)
         self.screen.blit(surface, (10, self.height - 25))
 
+    # Render the entire training state (track, cars, stats)
     def render(self, track: Track, cars: List[Car], generation: int,
                best_fitness: float, avg_fitness: float, alive_count: int = 0):
-        """
-        Render the current training state.
-
-        Args:
-            track: The track being used
-            cars: List of all cars in population
-            generation: Current generation number
-            best_fitness: Best fitness achieved
-            avg_fitness: Average population fitness
-            alive_count: Number of alive cars
-        """
+       
         # Draw track
         self.draw_track(track)
 
@@ -258,65 +215,6 @@ class TrainingVisualizer:
         pygame.display.flip()
         self.clock.tick(FPS * self.speed_multiplier)
 
+    # Close the visualizer
     def close(self):
-        """Close the visualizer."""
         pygame.quit()
-
-
-# =============================================================================
-# TESTING
-# =============================================================================
-
-if __name__ == "__main__":
-    print("Testing Training Visualizer...")
-
-    from simulation.track import get_track
-    from simulation.car import Car
-
-    # Create visualizer and track
-    viz = TrainingVisualizer()
-    track = get_track("oval")
-
-    # Create test cars
-    num_cars = 20
-    cars = []
-    for i in range(num_cars):
-        car = Car()
-        car.reset(track.start_pos, track.start_angle)
-        cars.append(car)
-
-    print("Showing training visualization. Close window to exit.")
-    print("Controls: SPACE=pause, S=sensors, +/-=speed, ESC=quit")
-
-    generation = 1
-    step = 0
-
-    while viz.handle_events():
-        if not viz.is_paused():
-            # Update all cars with random controls (for testing)
-            import random
-            alive_count = 0
-            for car in cars:
-                if car.alive:
-                    steering = random.uniform(-0.5, 0.5)
-                    throttle = random.uniform(0.3, 1.0)
-                    car.update(steering, throttle)
-                    car.check_collision(track)
-                    if car.alive:
-                        alive_count += 1
-
-            step += 1
-
-            # Reset cars when all dead
-            if alive_count == 0:
-                for car in cars:
-                    car.reset(track.start_pos, track.start_angle)
-                generation += 1
-                step = 0
-
-        # Render
-        alive = sum(1 for c in cars if c.alive)
-        viz.render(track, cars, generation, step * 10, step * 5, alive)
-
-    viz.close()
-    print("Training visualizer test complete!")

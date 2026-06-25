@@ -20,17 +20,9 @@ import json
 import matplotlib.pyplot as plt
 from typing import Dict, List, Tuple, Optional
 
-
+# Load results from a run directory
 def load_results(run_dir: str) -> Tuple[Dict, List[Dict]]:
-    """
-    Load results from a run directory.
 
-    Args:
-        run_dir: Path to the run directory (e.g., "results/run_20231215_143022")
-
-    Returns:
-        Tuple of (config_dict, list_of_generation_stats)
-    """
     # Load config
     config_path = os.path.join(run_dir, "run_config.json")
     with open(config_path, 'r') as f:
@@ -55,23 +47,10 @@ def load_results(run_dir: str) -> Tuple[Dict, List[Dict]]:
 
     return config, generations
 
-
+# Plotting functions for fitness, progress, tree size, and time per generation
 def plot_fitness(generations: List[Dict], save_path: Optional[str] = None,
                  show: bool = True) -> plt.Figure:
-    """
-    Plot fitness over generations.
 
-    Creates a plot showing best, average, and worst fitness
-    across all generations.
-
-    Args:
-        generations: List of generation statistics
-        save_path: Path to save the figure (optional)
-        show: Whether to display the plot
-
-    Returns:
-        matplotlib Figure object
-    """
     gens = [g['generation'] for g in generations]
     best = [g['best_fitness'] for g in generations]
     avg = [g['avg_fitness'] for g in generations]
@@ -103,20 +82,10 @@ def plot_fitness(generations: List[Dict], save_path: Optional[str] = None,
 
     return fig
 
-
+# Plot best progress and laps over generations
 def plot_progress(generations: List[Dict], save_path: Optional[str] = None,
                   show: bool = True) -> plt.Figure:
-    """
-    Plot best progress and laps over generations.
 
-    Args:
-        generations: List of generation statistics
-        save_path: Path to save the figure (optional)
-        show: Whether to display the plot
-
-    Returns:
-        matplotlib Figure object
-    """
     gens = [g['generation'] for g in generations]
     progress = [g['best_progress'] * 100 for g in generations]  # Convert to percentage
     laps = [g['best_laps'] for g in generations]
@@ -148,22 +117,10 @@ def plot_progress(generations: List[Dict], save_path: Optional[str] = None,
 
     return fig
 
-
+# Plot average tree size over generations
 def plot_tree_size(generations: List[Dict], save_path: Optional[str] = None,
                    show: bool = True) -> plt.Figure:
-    """
-    Plot average tree size over generations.
 
-    Useful for monitoring bloat (trees growing too large).
-
-    Args:
-        generations: List of generation statistics
-        save_path: Path to save the figure (optional)
-        show: Whether to display the plot
-
-    Returns:
-        matplotlib Figure object
-    """
     gens = [g['generation'] for g in generations]
     sizes = [g['avg_size'] for g in generations]
 
@@ -188,22 +145,10 @@ def plot_tree_size(generations: List[Dict], save_path: Optional[str] = None,
 
     return fig
 
-
+# Plot time per generation
 def plot_time(generations: List[Dict], save_path: Optional[str] = None,
               show: bool = True) -> plt.Figure:
-    """
-    Plot time per generation.
 
-    Useful for performance analysis.
-
-    Args:
-        generations: List of generation statistics
-        save_path: Path to save the figure (optional)
-        show: Whether to display the plot
-
-    Returns:
-        matplotlib Figure object
-    """
     gens = [g['generation'] for g in generations]
     times = [g['time_seconds'] for g in generations]
 
@@ -230,16 +175,9 @@ def plot_time(generations: List[Dict], save_path: Optional[str] = None,
 
     return fig
 
-
+# Generate all plots for a run
 def plot_all(run_dir: str, save: bool = True, show: bool = True):
-    """
-    Generate all plots for a run.
 
-    Args:
-        run_dir: Path to the run directory
-        save: Whether to save plots to files
-        show: Whether to display plots
-    """
     print(f"Loading results from: {run_dir}")
     config, generations = load_results(run_dir)
 
@@ -266,33 +204,6 @@ def plot_all(run_dir: str, save: bool = True, show: bool = True):
     if save:
         print(f"Saved to: {run_dir}")
 
-
+# Plot all results for a run
 def plot_results(run_dir: str):
-    """
-    Convenience function to plot all results for a run.
-
-    Args:
-        run_dir: Path to the run directory
-    """
     plot_all(run_dir, save=True, show=True)
-
-
-# =============================================================================
-# COMMAND LINE INTERFACE
-# =============================================================================
-
-if __name__ == "__main__":
-    import sys
-
-    if len(sys.argv) < 2:
-        print("Usage: python -m visualization.plots <run_directory>")
-        print("Example: python -m visualization.plots results/run_20231215_143022")
-        sys.exit(1)
-
-    run_dir = sys.argv[1]
-
-    if not os.path.exists(run_dir):
-        print(f"Error: Directory not found: {run_dir}")
-        sys.exit(1)
-
-    plot_results(run_dir)

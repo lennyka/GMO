@@ -24,20 +24,13 @@ except ImportError:
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-
+# Plot 2D projections of Pareto front
 def plot_pareto_front(pareto_front: List, output_dir: str = None, show: bool = True):
     """
-    Plot 2D projections of the Pareto front.
-
     Creates three subplots:
     1. Progress vs Speed
     2. Progress vs Tree Size
     3. Speed vs Tree Size
-
-    Args:
-        pareto_front: List of MOIndividual objects
-        output_dir: Directory to save plot (optional)
-        show: Whether to display the plot
     """
     if not MATPLOTLIB_AVAILABLE:
         print("matplotlib required for plotting")
@@ -98,16 +91,9 @@ def plot_pareto_front(pareto_front: List, output_dir: str = None, show: bool = T
     else:
         plt.close()
 
-
+# Plot 3D visualization of Pareto front
 def plot_pareto_3d(pareto_front: List, output_dir: str = None, show: bool = True):
-    """
-    Plot 3D visualization of the Pareto front.
 
-    Args:
-        pareto_front: List of MOIndividual objects
-        output_dir: Directory to save plot (optional)
-        show: Whether to display the plot
-    """
     if not MATPLOTLIB_AVAILABLE:
         print("matplotlib required for plotting")
         return
@@ -170,18 +156,11 @@ def plot_pareto_3d(pareto_front: List, output_dir: str = None, show: bool = True
     else:
         plt.close()
 
-
+# Plot parallel coordinates for Pareto front
 def plot_parallel_coordinates(pareto_front: List, output_dir: str = None, show: bool = True):
     """
-    Plot parallel coordinates visualization of Pareto front.
-
     Each solution is a line connecting its objective values.
     Good for visualizing trade-offs across many objectives.
-
-    Args:
-        pareto_front: List of MOIndividual objects
-        output_dir: Directory to save plot (optional)
-        show: Whether to display the plot
     """
     if not MATPLOTLIB_AVAILABLE:
         print("matplotlib required for plotting")
@@ -249,18 +228,9 @@ def plot_parallel_coordinates(pareto_front: List, output_dir: str = None, show: 
     else:
         plt.close()
 
-
+# Plot evolution history from CSV log
 def plot_evolution_history(csv_path: str, output_dir: str = None, show: bool = True):
-    """
-    Plot evolution history from CSV log file.
 
-    Shows how objectives evolved over generations.
-
-    Args:
-        csv_path: Path to CSV history file
-        output_dir: Directory to save plot (optional)
-        show: Whether to display the plot
-    """
     if not MATPLOTLIB_AVAILABLE:
         print("matplotlib required for plotting")
         return
@@ -330,34 +300,3 @@ def plot_evolution_history(csv_path: str, output_dir: str = None, show: bool = T
         plt.show()
     else:
         plt.close()
-
-
-# =============================================================================
-# MAIN
-# =============================================================================
-
-if __name__ == "__main__":
-    # Test with mock data
-    print("Testing Pareto visualization...")
-
-    # Create mock Pareto front
-    class MockIndividual:
-        def __init__(self, progress, speed, size):
-            self.objectives = [progress, speed, -size]
-
-    pareto_front = [
-        MockIndividual(0.8, 2.5, 20),
-        MockIndividual(0.7, 3.0, 25),
-        MockIndividual(0.6, 3.5, 15),
-        MockIndividual(0.9, 2.0, 30),
-        MockIndividual(0.5, 4.0, 10),
-        MockIndividual(0.75, 2.8, 22),
-        MockIndividual(0.85, 2.3, 28),
-    ]
-
-    # Plot
-    plot_pareto_front(pareto_front)
-    plot_pareto_3d(pareto_front)
-    plot_parallel_coordinates(pareto_front)
-
-    print("Done!")
