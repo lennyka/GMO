@@ -17,7 +17,6 @@ genetic algorithm: NSGA-II"
 import random
 import time
 import csv
-import json
 import os
 from datetime import datetime
 from typing import List, Tuple, Callable, Optional
@@ -34,7 +33,7 @@ from simulation.simulator import Simulator
 from simulation.track import get_track
 from config import (
     POPULATION_SIZE, NUM_GENERATIONS, TOURNAMENT_SIZE,
-    CROSSOVER_PROB, MUTATION_PROB, ELITISM, TRACKS_TO_USE
+    CROSSOVER_PROB, MUTATION_PROB, TRACKS_TO_USE
 )
 
 
@@ -63,28 +62,17 @@ class NSGA2Evolution:
     3. Tree simplicity (maximize -size): Smaller trees are better
     """
 
+    # Initialization parameters for NSGA-II
     def __init__(self,
-                 population_size: int = POPULATION_SIZE,
-                 num_generations: int = NUM_GENERATIONS,
-                 tournament_size: int = TOURNAMENT_SIZE,
-                 crossover_prob: float = CROSSOVER_PROB,
-                 mutation_prob: float = MUTATION_PROB,
-                 tracks: List[str] = None,
-                 log_results: bool = True,
-                 visualize: bool = False):
-        """
-        Initialize NSGA-II evolution.
-
-        Args:
-            population_size: Number of individuals
-            num_generations: Number of generations to run
-            tournament_size: Tournament selection size
-            crossover_prob: Probability of crossover
-            mutation_prob: Probability of mutation
-            tracks: List of track names to evaluate on
-            log_results: Whether to log results to CSV
-            visualize: Whether to show live visualization during training
-        """
+                 population_size: int = POPULATION_SIZE,    # Number of individuals in population
+                 num_generations: int = NUM_GENERATIONS,    # Number of generations to evolve
+                 tournament_size: int = TOURNAMENT_SIZE,    # Tournament selection size
+                 crossover_prob: float = CROSSOVER_PROB,    # Crossover probability
+                 mutation_prob: float = MUTATION_PROB,      # Mutation probability
+                 tracks: List[str] = None,                  # Tracks to evaluate on
+                 log_results: bool = True,                  # Whether to log results
+                 visualize: bool = False):                  # Whether to visualize training
+        
         self.population_size = population_size
         self.num_generations = num_generations
         self.tournament_size = tournament_size
@@ -103,8 +91,8 @@ class NSGA2Evolution:
         if log_results:
             self._setup_logging()
 
+    # Setup logging directory and CSV file for results
     def _setup_logging(self):
-        """Set up results logging directory."""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.run_dir = os.path.join("results", f"nsga2_{timestamp}")
         os.makedirs(self.run_dir, exist_ok=True)
@@ -119,8 +107,8 @@ class NSGA2Evolution:
                 'avg_progress', 'avg_speed', 'avg_tree_size', 'time_seconds'
             ])
 
+    # Log generation statistics to CSV
     def _log_generation(self, stats: NSGA2Stats):
-        """Log generation statistics to CSV."""
         if not self.log_results:
             return
 
@@ -143,10 +131,9 @@ class NSGA2Evolution:
     # NSGA-II CORE ALGORITHMS
     # =========================================================================
 
+    # Fast non-dominated sorting algorithm to divide population into Pareto fronts
     def fast_non_dominated_sort(self, population: List[MOIndividual]) -> List[List[MOIndividual]]:
         """
-        Fast non-dominated sorting algorithm.
-
         Divides the population into Pareto fronts:
         - Front 0: Non-dominated solutions (Pareto optimal)
         - Front 1: Dominated only by Front 0
@@ -207,15 +194,11 @@ class NSGA2Evolution:
 
         return fronts
 
+    # Calculate crowding distance for individuals in a front
     def calculate_crowding_distance(self, front: List[MOIndividual]):
         """
-        Calculate crowding distance for individuals in a front.
-
         Crowding distance measures how close an individual is to its neighbors
         in objective space. Higher distance = more isolated = more diverse.
-
-        Args:
-            front: List of individuals in the same Pareto front
         """
         n = len(front)
         if n == 0:
@@ -249,19 +232,12 @@ class NSGA2Evolution:
                 distance = (front[i + 1].objectives[m] - front[i - 1].objectives[m]) / obj_range
                 front[i].crowding_distance += distance
 
+    # Tournament selection for multi-objective optimization based on rank and crowding distance
     def tournament_select(self, population: List[MOIndividual]) -> MOIndividual:
         """
-        Binary tournament selection based on rank and crowding distance.
-
         An individual wins if:
         1. It has a lower (better) rank, OR
         2. Same rank but higher crowding distance (more diverse)
-
-        Args:
-            population: Population to select from
-
-        Returns:
-            Selected individual
         """
         tournament_size = min(self.tournament_size, len(population))
         tournament = random.sample(population, tournament_size)
@@ -275,13 +251,9 @@ class NSGA2Evolution:
     # EVALUATION
     # =========================================================================
 
+    # Evaluate an individual on all tracks and set its objectives
     def evaluate_individual(self, individual: MOIndividual):
-        """
-        Evaluate an individual on all tracks and set its objectives.
 
-        Args:
-            individual: Individual to evaluate
-        """
         total_progress = 0.0
         total_distance = 0.0
         total_time = 0
@@ -306,8 +278,8 @@ class NSGA2Evolution:
         individual.set_objectives(avg_progress, avg_speed, tree_size)
         individual.laps_completed = total_laps
 
+    # Evaluate all individuals in the population, optionally with visualization
     def evaluate_population(self, population: List[MOIndividual], generation: int = 0):
-        """Evaluate all individuals in the population."""
         if self.visualize and self.visualizer:
             self._evaluate_with_visualization(population, generation)
         else:
@@ -316,8 +288,8 @@ class NSGA2Evolution:
                     # Not yet evaluated
                     self.evaluate_individual(ind)
 
+    # Initialize the visualizer if visualization is enabled
     def _init_visualizer(self):
-        """Initialize pygame visualizer if needed."""
         if self.visualize and self.visualizer is None:
             try:
                 from visualization.trainer_viz import TrainingVisualizer
@@ -326,8 +298,8 @@ class NSGA2Evolution:
                 print(f"Warning: Could not load visualization: {e}")
                 self.visualize = False
 
+    # Evaluate the population with live visualization of cars on tracks
     def _evaluate_with_visualization(self, population: List[MOIndividual], generation: int):
-        """Evaluate population with live visualization."""
         from simulation.car import Car
         from config import STUCK_TIMEOUT
 
@@ -442,17 +414,10 @@ class NSGA2Evolution:
     # =========================================================================
     # MAIN EVOLUTION LOOP
     # =========================================================================
-
+ 
+    # Create offspring population using crossover and mutation
     def create_offspring(self, population: List[MOIndividual]) -> List[MOIndividual]:
-        """
-        Create offspring population using crossover and mutation.
 
-        Args:
-            population: Parent population
-
-        Returns:
-            Offspring population of same size
-        """
         offspring = []
 
         while len(offspring) < len(population):
@@ -479,12 +444,11 @@ class NSGA2Evolution:
 
         return offspring
 
+    # Select next generation using NSGA-II selection
     def select_next_generation(self,
                                 population: List[MOIndividual],
                                 target_size: int) -> List[MOIndividual]:
         """
-        Select next generation using NSGA-II selection.
-
         Args:
             population: Combined parent + offspring population
             target_size: Desired population size
@@ -522,8 +486,8 @@ class NSGA2Evolution:
 
         return new_population
 
+    # Compute statistics for the current generation
     def compute_statistics(self, generation: int, elapsed_time: float) -> NSGA2Stats:
-        """Compute generation statistics."""
         fronts = self.fast_non_dominated_sort(self.population)
         front_sizes = [len(f) for f in fronts]
 
@@ -544,8 +508,8 @@ class NSGA2Evolution:
             time_seconds=elapsed_time
         )
 
+    # Print generation progress to console
     def print_progress(self, stats: NSGA2Stats):
-        """Print generation progress."""
         print(
             f"Gen {stats.generation:3d}/{self.num_generations} | "
             f"Fronts: {stats.num_fronts:2d} | "
@@ -556,21 +520,14 @@ class NSGA2Evolution:
             f"Time: {stats.time_seconds:.1f}s"
         )
 
+    # Get the Pareto-optimal front (rank 0 individuals)
     def get_pareto_front(self) -> List[MOIndividual]:
-        """Get the Pareto-optimal front (rank 0 individuals)."""
         fronts = self.fast_non_dominated_sort(self.population)
         return fronts[0] if fronts else []
 
+    # Run the NSGA-II evolution process
     def run(self, callback: Callable = None) -> List[MOIndividual]:
-        """
-        Run the NSGA-II evolution.
-
-        Args:
-            callback: Optional callback called each generation with (gen, stats, pareto_front)
-
-        Returns:
-            Pareto front of best solutions
-        """
+        
         print("=" * 70)
         print("NSGA-II MULTI-OBJECTIVE EVOLUTION")
         print("=" * 70)
@@ -656,8 +613,8 @@ class NSGA2Evolution:
 
         return pareto_front
 
+    # Save Pareto front to file
     def _save_pareto_front(self, pareto_front: List[MOIndividual]):
-        """Save Pareto front to file."""
         import pickle
 
         # Save as pickle
@@ -679,21 +636,3 @@ class NSGA2Evolution:
                 ])
 
         print(f"Pareto front saved to {self.run_dir}")
-
-
-# =============================================================================
-# MAIN
-# =============================================================================
-
-if __name__ == "__main__":
-    # Quick test
-    nsga2 = NSGA2Evolution(
-        population_size=20,
-        num_generations=5,
-        tracks=["oval"],
-        log_results=True
-    )
-
-    pareto_front = nsga2.run()
-
-    print(f"\nFinal Pareto front has {len(pareto_front)} solutions")

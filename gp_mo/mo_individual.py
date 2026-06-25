@@ -11,7 +11,7 @@ Objectives (all to be MAXIMIZED for simplicity):
 """
 
 import random
-from typing import Dict, Tuple, List, Optional
+from typing import Dict, Tuple, List
 from dataclasses import dataclass, field
 
 import sys
@@ -57,15 +57,14 @@ class MOIndividual:
     # For backwards compatibility with single-objective
     fitness: float = 0.0
 
+    # Initialize brake_tree if not provided
     def __post_init__(self):
-        """Initialize brake tree if not provided."""
         if self.brake_tree is None:
             self.brake_tree = generate_grow(3)
 
+    # Get actions based on sensor data
     def get_actions(self, sensor_data: Dict[str, float]) -> Tuple[float, float, float]:
-        """
-        Get steering, throttle, and brake commands given sensor data.
-        """
+        
         raw_steering = self.steering_tree.evaluate(sensor_data)
         raw_throttle = self.throttle_tree.evaluate(sensor_data)
         raw_brake = self.brake_tree.evaluate(sensor_data)
@@ -75,11 +74,10 @@ class MOIndividual:
         brake = max(0.0, min(1.0, raw_brake))
 
         return steering, throttle, brake
-
+ 
+    # Set multi-objective fitness values
     def set_objectives(self, progress: float, speed: float, tree_size: int):
         """
-        Set the multi-objective fitness values.
-
         Args:
             progress: Total progress (laps + fraction)
             speed: Average speed (distance / time)
@@ -100,21 +98,13 @@ class MOIndividual:
         # Compute single fitness for backwards compatibility
         self.fitness = progress * 1000 + speed * 50
 
+    # Compare two individuals for Pareto dominance
     def dominates(self, other: 'MOIndividual') -> bool:
         """
-        Check if this individual Pareto-dominates another.
-
         A dominates B if:
         - A is at least as good as B in all objectives
         - A is strictly better than B in at least one objective
-
-        Args:
-            other: Another MOIndividual to compare against
-
-        Returns:
-            True if self dominates other
         """
-        dominated = False
         at_least_one_better = False
 
         for i in range(len(self.objectives)):
@@ -126,8 +116,8 @@ class MOIndividual:
 
         return at_least_one_better
 
+    # Create a deep copy of the individual
     def copy(self) -> 'MOIndividual':
-        """Create a deep copy of this individual."""
         return MOIndividual(
             steering_tree=self.steering_tree.copy(),
             throttle_tree=self.throttle_tree.copy(),
@@ -142,20 +132,20 @@ class MOIndividual:
             fitness=self.fitness
         )
 
+    # Get total number of nodes in all trees
     def total_size(self) -> int:
-        """Get total number of nodes in all three trees."""
         return (self.steering_tree.size() +
                 self.throttle_tree.size() +
                 self.brake_tree.size())
 
+    # Get maximum depth of any tree
     def max_depth(self) -> int:
-        """Get maximum depth of any tree."""
         return max(self.steering_tree.depth(),
                    self.throttle_tree.depth(),
                    self.brake_tree.depth())
 
+    # String representation for debugging
     def __str__(self) -> str:
-        """Human-readable representation."""
         return (
             f"MOIndividual(rank={self.rank}, "
             f"progress={self.objectives[0]:.2f}, "
@@ -163,6 +153,7 @@ class MOIndividual:
             f"size={-self.objectives[2]:.0f})"
         )
 
+    # Detailed representation for debugging
     def __repr__(self) -> str:
         return (
             f"MOIndividual(rank={self.rank}, "
@@ -170,11 +161,10 @@ class MOIndividual:
             f"obj={[f'{o:.2f}' for o in self.objectives]})"
         )
 
+    # Comparison for sorting in NSGA-II
     def __lt__(self, other: 'MOIndividual') -> bool:
-        """
-        Compare for sorting in NSGA-II.
-        Lower rank is better. If same rank, higher crowding distance is better.
-        """
+        
+        # Lower rank is better. If same rank, higher crowding distance is better.
         if self.rank != other.rank:
             return self.rank < other.rank
         return self.crowding_distance > other.crowding_distance
@@ -184,9 +174,9 @@ class MOIndividual:
 # INDIVIDUAL CREATION FUNCTIONS
 # =============================================================================
 
+# Create a random multi-objective individual
 def create_random_mo_individual(method: str = "grow",
                                  depth: int = MAX_TREE_DEPTH) -> MOIndividual:
-    """Create a random multi-objective individual with three random trees."""
     if method == "full":
         steering = generate_full(depth)
         throttle = generate_full(depth)
@@ -198,11 +188,10 @@ def create_random_mo_individual(method: str = "grow",
 
     return MOIndividual(steering_tree=steering, throttle_tree=throttle, brake_tree=brake)
 
-
+# Create an initial population of multi-objective individuals using ramped half-and-half
 def create_mo_initial_population(size: int,
                                   min_depth: int = MIN_TREE_DEPTH,
                                   max_depth: int = MAX_TREE_DEPTH) -> List[MOIndividual]:
-    """Create initial population using ramped half-and-half."""
     steering_trees = ramped_half_and_half(size, min_depth, max_depth)
     throttle_trees = ramped_half_and_half(size, min_depth, max_depth)
     brake_trees = ramped_half_and_half(size, min_depth, max_depth)
@@ -222,9 +211,9 @@ def create_mo_initial_population(size: int,
 # GENETIC OPERATORS
 # =============================================================================
 
+# Crossover two multi-objective individuals
 def crossover_mo_individuals(parent1: MOIndividual,
                               parent2: MOIndividual) -> Tuple[MOIndividual, MOIndividual]:
-    """Perform crossover between two multi-objective individuals."""
     steering1, steering2 = crossover(parent1.steering_tree, parent2.steering_tree)
     throttle1, throttle2 = crossover(parent1.throttle_tree, parent2.throttle_tree)
     brake1, brake2 = crossover(parent1.brake_tree, parent2.brake_tree)
@@ -234,18 +223,17 @@ def crossover_mo_individuals(parent1: MOIndividual,
 
     return child1, child2
 
-
+# Mutate a multi-objective individual
 def mutate_mo_individual(individual: MOIndividual) -> MOIndividual:
-    """Mutate a multi-objective individual."""
     mutated = individual.copy()
 
     choice = random.random()
 
-    if choice < 0.33:
+    if choice < 0.3:
         mutated.steering_tree = mutate(mutated.steering_tree)
-    elif choice < 0.66:
+    elif choice < 0.6:
         mutated.throttle_tree = mutate(mutated.throttle_tree)
-    elif choice < 0.90:
+    elif choice < 0.9:
         mutated.brake_tree = mutate(mutated.brake_tree)
     else:
         mutated.steering_tree = mutate(mutated.steering_tree)
@@ -259,52 +247,3 @@ def mutate_mo_individual(individual: MOIndividual) -> MOIndividual:
     mutated.fitness = 0.0
 
     return mutated
-
-
-# =============================================================================
-# TESTING
-# =============================================================================
-
-if __name__ == "__main__":
-    print("=" * 60)
-    print("TESTING MULTI-OBJECTIVE INDIVIDUAL")
-    print("=" * 60)
-
-    # Create random individuals
-    print("\n1. Creating random MO individuals:")
-    ind1 = create_random_mo_individual(method="grow", depth=4)
-    ind2 = create_random_mo_individual(method="grow", depth=4)
-    print(f"  Individual 1: {ind1}")
-    print(f"  Individual 2: {ind2}")
-
-    # Set objectives
-    print("\n2. Setting objectives:")
-    ind1.set_objectives(progress=0.75, speed=2.5, tree_size=ind1.total_size())
-    ind2.set_objectives(progress=0.60, speed=3.0, tree_size=ind2.total_size())
-    print(f"  Individual 1: {ind1}")
-    print(f"  Individual 2: {ind2}")
-
-    # Test dominance
-    print("\n3. Testing dominance:")
-    print(f"  ind1 dominates ind2? {ind1.dominates(ind2)}")
-    print(f"  ind2 dominates ind1? {ind2.dominates(ind1)}")
-
-    # Create population
-    print("\n4. Creating population:")
-    pop = create_mo_initial_population(10, min_depth=2, max_depth=5)
-    print(f"  Created {len(pop)} individuals")
-
-    # Test crossover
-    print("\n5. Testing crossover:")
-    child1, child2 = crossover_mo_individuals(ind1, ind2)
-    print(f"  Child 1 size: {child1.total_size()}")
-    print(f"  Child 2 size: {child2.total_size()}")
-
-    # Test mutation
-    print("\n6. Testing mutation:")
-    mutated = mutate_mo_individual(ind1)
-    print(f"  Original size: {ind1.total_size()}")
-    print(f"  Mutated size: {mutated.total_size()}")
-
-    print("\n" + "=" * 60)
-    print("All tests passed!")

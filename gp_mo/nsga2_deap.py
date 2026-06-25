@@ -33,15 +33,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from gp_mo.mo_individual import (
-    MOIndividual, create_mo_initial_population,
-    crossover_mo_individuals, mutate_mo_individual
+    MOIndividual, crossover_mo_individuals, mutate_mo_individual
 )
 from simulation.simulator import Simulator
 from simulation.track import get_track
-from config import (
-    POPULATION_SIZE, NUM_GENERATIONS, TOURNAMENT_SIZE,
-    CROSSOVER_PROB, MUTATION_PROB, TRACKS_TO_USE
-)
+from config import ( POPULATION_SIZE, NUM_GENERATIONS, CROSSOVER_PROB, MUTATION_PROB, TRACKS_TO_USE)
 
 
 @dataclass
@@ -58,7 +54,6 @@ class DEAPStats:
     hypervolume: float
     time_seconds: float
 
-
 class NSGA2DEAP:
     """
     NSGA-II evolution using DEAP library.
@@ -73,25 +68,14 @@ class NSGA2DEAP:
     """
 
     def __init__(self,
-                 population_size: int = POPULATION_SIZE,
-                 num_generations: int = NUM_GENERATIONS,
-                 crossover_prob: float = CROSSOVER_PROB,
-                 mutation_prob: float = MUTATION_PROB,
-                 tracks: List[str] = None,
-                 log_results: bool = True,
-                 visualize: bool = False):
-        """
-        Initialize DEAP-based NSGA-II.
-
-        Args:
-            population_size: Number of individuals
-            num_generations: Number of generations
-            crossover_prob: Crossover probability
-            mutation_prob: Mutation probability
-            tracks: Tracks to evaluate on
-            log_results: Whether to save results
-            visualize: Whether to show live visualization during training
-        """
+                 population_size: int = POPULATION_SIZE,    # Number of individuals
+                 num_generations: int = NUM_GENERATIONS,    # Number of generations
+                 crossover_prob: float = CROSSOVER_PROB,    # Crossover probability
+                 mutation_prob: float = MUTATION_PROB,      # Mutation probability
+                 tracks: List[str] = None,                  # Tracks to evaluate on
+                 log_results: bool = True,                  # Whether to save results
+                 visualize: bool = False):                  # Whether to show live visualization during training
+        
         if not DEAP_AVAILABLE:
             raise ImportError("DEAP is required. Install with: pip install deap")
 
@@ -115,8 +99,8 @@ class NSGA2DEAP:
         if log_results:
             self._setup_logging()
 
+    # Setup methods
     def _setup_deap(self):
-        """Set up DEAP creator and toolbox."""
         # Create fitness class (3 objectives, all to maximize)
         # Weights: (1.0, 1.0, 1.0) means maximize all
         if not hasattr(creator, "FitnessMulti"):
@@ -133,8 +117,8 @@ class NSGA2DEAP:
         self.toolbox.register("mutate", self._mutate)
         self.toolbox.register("select", tools.selNSGA2)
 
+    # Setup results directory and CSV logging
     def _setup_logging(self):
-        """Set up results directory."""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.run_dir = os.path.join("results", f"nsga2_deap_{timestamp}")
         os.makedirs(self.run_dir, exist_ok=True)
@@ -149,8 +133,8 @@ class NSGA2DEAP:
                 'hypervolume', 'time_seconds'
             ])
 
+    # Create a new random individual
     def _create_individual(self) -> MOIndividual:
-        """Create a new random individual."""
         ind = MOIndividual(
             steering_tree=None,
             throttle_tree=None,
@@ -167,13 +151,9 @@ class NSGA2DEAP:
 
         return ind
 
+    # Evaluation and genetic operators
     def _evaluate(self, individual: MOIndividual) -> Tuple[float, float, float]:
-        """
-        Evaluate an individual and return objective values.
-
-        Returns:
-            Tuple of (progress, speed, -tree_size)
-        """
+ 
         # Save DEAP fitness object before evaluation (set_objectives overwrites it)
         deap_fitness = individual.fitness
 
@@ -207,8 +187,8 @@ class NSGA2DEAP:
 
         return (avg_progress, avg_speed, -tree_size)
 
+    # Crossover two individuals
     def _crossover(self, ind1: MOIndividual, ind2: MOIndividual) -> Tuple[MOIndividual, MOIndividual]:
-        """Crossover two individuals."""
         child1, child2 = crossover_mo_individuals(ind1, ind2)
 
         # Attach DEAP fitness - MUST be named 'fitness' for DEAP tools to work
@@ -217,14 +197,14 @@ class NSGA2DEAP:
 
         return child1, child2
 
+    # Mutate an individual
     def _mutate(self, individual: MOIndividual) -> Tuple[MOIndividual]:
-        """Mutate an individual."""
         mutated = mutate_mo_individual(individual)
         mutated.fitness = creator.FitnessMulti()
         return (mutated,)
 
+    # Log statistics to CSV
     def _log_generation(self, stats: DEAPStats):
-        """Log statistics to CSV."""
         if not self.log_results:
             return
 
@@ -243,8 +223,9 @@ class NSGA2DEAP:
                 stats.time_seconds
             ])
 
+    # Initialize visualizer if needed
     def _init_visualizer(self):
-        """Initialize pygame visualizer if needed."""
+        
         if self.visualize and self.visualizer is None:
             try:
                 from visualization.trainer_viz import TrainingVisualizer
@@ -252,9 +233,10 @@ class NSGA2DEAP:
             except ImportError as e:
                 print(f"Warning: Could not load visualization: {e}")
                 self.visualize = False
-
+ 
+    # Evaluate population with live visualization
     def _evaluate_with_visualization(self, population: List[MOIndividual], generation: int):
-        """Evaluate population with live visualization."""
+        
         from simulation.car import Car
         from config import STUCK_TIMEOUT
 
@@ -368,20 +350,12 @@ class NSGA2DEAP:
                 ind.laps_completed = r['laps']
                 del ind._track_results
 
+    # Compute hypervolume of Pareto front
     def compute_hypervolume(self, pareto_front: List[MOIndividual],
                             reference_point: Tuple[float, float, float] = None) -> float:
         """
-        Compute hypervolume indicator for the Pareto front.
-
         The hypervolume is the volume of objective space dominated by
         the Pareto front, bounded by a reference point.
-
-        Args:
-            pareto_front: List of Pareto-optimal individuals
-            reference_point: Reference point (default: origin)
-
-        Returns:
-            Hypervolume value
         """
         if not pareto_front:
             return 0.0
@@ -402,8 +376,8 @@ class NSGA2DEAP:
             # Fallback: simple approximation
             return len(pareto_front) * 0.1
 
+    # Compute statistics for a generation
     def compute_statistics(self, generation: int, elapsed_time: float) -> DEAPStats:
-        """Compute generation statistics."""
         # Get Pareto front
         pareto_front = tools.sortNondominated(self.population, len(self.population), first_front_only=True)[0]
 
@@ -426,8 +400,9 @@ class NSGA2DEAP:
             time_seconds=elapsed_time
         )
 
+    # Print generation progress
     def print_progress(self, stats: DEAPStats):
-        """Print generation progress."""
+        
         print(
             f"Gen {stats.generation:3d}/{self.num_generations} | "
             f"Pareto: {stats.pareto_front_size:3d} | "
@@ -438,16 +413,9 @@ class NSGA2DEAP:
             f"Time: {stats.time_seconds:.1f}s"
         )
 
+    # Run the NSGA-II evolution
     def run(self, callback: Callable = None) -> List[MOIndividual]:
-        """
-        Run NSGA-II evolution using DEAP.
 
-        Args:
-            callback: Optional callback(generation, stats, pareto_front)
-
-        Returns:
-            Pareto front of best solutions
-        """
         print("=" * 70)
         print("NSGA-II EVOLUTION (DEAP)")
         print("=" * 70)
@@ -554,8 +522,8 @@ class NSGA2DEAP:
 
         return pareto_front
 
+    # Save Pareto front to pickle and CSV
     def _save_pareto_front(self, pareto_front: List[MOIndividual]):
-        """Save Pareto front."""
         # Save pickle
         pkl_path = os.path.join(self.run_dir, "pareto_front.pkl")
         with open(pkl_path, 'wb') as f:
@@ -575,24 +543,3 @@ class NSGA2DEAP:
                 ])
 
         print(f"Pareto front saved to {self.run_dir}")
-
-
-# =============================================================================
-# MAIN
-# =============================================================================
-
-if __name__ == "__main__":
-    if not DEAP_AVAILABLE:
-        print("DEAP not installed. Run: pip install deap")
-        sys.exit(1)
-
-    # Quick test
-    nsga2 = NSGA2DEAP(
-        population_size=20,
-        num_generations=5,
-        tracks=["oval"],
-        log_results=True
-    )
-
-    pareto_front = nsga2.run()
-    print(f"\nFinal Pareto front has {len(pareto_front)} solutions")
