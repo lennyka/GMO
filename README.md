@@ -63,6 +63,7 @@ Dependencies:
 - `pygame` - Real-time visualization
 - `matplotlib` - Plotting results
 - `Pillow` - Image handling
+- `deap` - NSGA-II implementation used by `main_mo.py --deap` and `--compare`
 
 ---
 
@@ -121,7 +122,6 @@ car_project/
 ├── config.py               # All configuration parameters
 ├── requirements.txt        # Python dependencies
 ├── README.md               # This documentation
-├── WORKFLOW.md             # Detailed workflow explanation
 │
 ├── gp/                     # Single-objective GP module
 │   ├── __init__.py
@@ -146,6 +146,7 @@ car_project/
 │   ├── __init__.py
 │   ├── renderer.py         # Basic rendering utilities
 │   ├── trainer_viz.py      # Live training visualization
+│   ├── pareto_viz.py       # Pareto front plots (multi-objective)
 │   └── plots.py            # Matplotlib plot generation
 │
 └── results/                # Saved results (created automatically)
@@ -257,7 +258,7 @@ NSGA-II uses **Pareto dominance** instead of single fitness values:
 ### Running Multi-Objective Evolution
 
 ```bash
-# Basic run with NSGA-II
+# Basic run with the from-scratch NSGA-II (pop 50, gen 20, tracks oval + chicane)
 python main_mo.py
 
 # Specify population and generations
@@ -266,29 +267,44 @@ python main_mo.py --pop 100 --gen 50
 # Use specific tracks
 python main_mo.py --tracks oval chicane complex
 
+# Use the DEAP implementation of NSGA-II instead
+python main_mo.py --pop 50 --gen 20 --deap
+
+# Run both implementations with the same settings and compare them
+python main_mo.py --pop 30 --gen 10 --compare
+
 # Enable visualization
 python main_mo.py --pop 50 --gen 30 --viz
 
-# Replay best individual after evolution
-python main_mo.py --pop 50 --gen 30 --replay
+# Plot the Pareto front of a finished run
+python main_mo.py --plot results/nsga2_20260623_120000
+
+# Replay a solution from a finished run (0 = highest progress)
+python main_mo.py --replay results/nsga2_20260623_120000 --solution 0
 ```
 
 ### Command Line Options for `main_mo.py`
 
 | Option | Description |
 |--------|-------------|
-| `--pop N` | Population size (default: 100) |
-| `--gen N` | Number of generations (default: 50) |
-| `--tracks T [T ...]` | Tracks to use: oval, left_turn, right_turn, chicane, complex |
+| `--pop N` | Population size (default: 50) |
+| `--gen N` | Number of generations (default: 20) |
+| `--tracks T [T ...]` | Tracks to use: oval, left_turn, right_turn, chicane, complex (default: oval chicane) |
+| `--deap` | Use the DEAP NSGA-II implementation instead of the from-scratch one (needs `deap`) |
+| `--compare` | Run both implementations with the same settings and print a comparison of their Pareto fronts |
+| `--no-log` | Disable results logging |
 | `--viz` | Enable live visualization during training |
-| `--replay` | Replay best individual after evolution |
+| `--plot DIR` | Plot the Pareto front (2D and 3D) from a results directory, then exit |
+| `--replay DIR` | Replay a Pareto solution from a results directory on the oval and chicane tracks, then exit |
+| `--solution N` | Index of the solution to replay, with solutions sorted by progress (default: 0 = best progress) |
 
 ### Output
 
-The multi-objective evolution outputs:
-- **Pareto Front**: Set of non-dominated solutions with different trade-offs
-- **Best Individual**: Selected from Pareto front (highest progress)
-- **Saved Individual**: `best_individual.pkl` for replay
+Each run creates a timestamped directory, `results/nsga2_YYYYMMDD_HHMMSS/` (or `results/nsga2_deap_YYYYMMDD_HHMMSS/` with `--deap`), containing:
+- `nsga2_history.csv` / `nsga2_deap_history.csv`: per-generation statistics
+- `pareto_front.pkl`: the final Pareto front, used by `--plot` and `--replay`
+- `pareto_solutions.csv`: objectives of every Pareto solution
+Run `--plot DIR` afterwards to add `pareto_front_2d.png` and `pareto_front_3d.png` to the same directory.
 
 ### Example Pareto Front Trade-offs
 
