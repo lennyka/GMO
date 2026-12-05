@@ -110,6 +110,15 @@ python main.py --load best_individual.pkl --replay
 python main.py --plot results/run_20231215_143022
 ```
 
+### Run the Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The suite checks Pareto dominance, non-dominated sorting and crowding distance on hand-computed points, and runs a 2-generation headless smoke test of `main_mo.py` (a few seconds).
+
 ---
 
 ## Project Structure
