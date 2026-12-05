@@ -260,6 +260,7 @@ def main():
     # Run evolution
     if args.compare:
         compare_implementations(args)
+        return
     elif args.deap:
         pareto_front, run_dir = run_nsga2_deap(args)
     else:

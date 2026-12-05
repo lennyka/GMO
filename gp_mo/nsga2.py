@@ -37,6 +37,41 @@ from config import (
 )
 
 
+def _tree_key(node) -> tuple:
+    """Exact structural key of a GP tree (ERC constants at full precision)."""
+    value = node.value if node.primitive == "ERC" else None
+    return (node.primitive, value, tuple(_tree_key(c) for c in node.children))
+
+
+def _individual_key(ind: MOIndividual) -> tuple:
+    """Two individuals are duplicates if all three trees and objectives match."""
+    return (
+        _tree_key(ind.steering_tree),
+        _tree_key(ind.throttle_tree),
+        _tree_key(ind.brake_tree),
+        tuple(ind.objectives),
+    )
+
+
+def remove_duplicates(individuals: List[MOIndividual]) -> List[MOIndividual]:
+    """
+    Remove identical individuals, keeping the first occurrence and the order.
+
+    Clones arise when a parent is copied into the offspring without crossover
+    or mutation (or the variation does not change it). They never dominate
+    each other, so they all land in the same front. Different controllers
+    that happen to reach the same objective values are kept.
+    """
+    seen = set()
+    unique = []
+    for ind in individuals:
+        key = _individual_key(ind)
+        if key not in seen:
+            seen.add(key)
+            unique.append(ind)
+    return unique
+
+
 @dataclass
 class NSGA2Stats:
     """Statistics for one generation of NSGA-II."""
@@ -489,7 +524,8 @@ class NSGA2Evolution:
     # Compute statistics for the current generation
     def compute_statistics(self, generation: int, elapsed_time: float) -> NSGA2Stats:
         fronts = self.fast_non_dominated_sort(self.population)
-        front_sizes = [len(f) for f in fronts]
+        # Count distinct individuals so the logged Pareto size matches the saved front
+        front_sizes = [len(remove_duplicates(f)) for f in fronts]
 
         progress_values = [ind.objectives[0] for ind in self.population]
         speed_values = [ind.objectives[1] for ind in self.population]
@@ -520,10 +556,10 @@ class NSGA2Evolution:
             f"Time: {stats.time_seconds:.1f}s"
         )
 
-    # Get the Pareto-optimal front (rank 0 individuals)
+    # Get the Pareto-optimal front (rank 0 individuals), without duplicates
     def get_pareto_front(self) -> List[MOIndividual]:
         fronts = self.fast_non_dominated_sort(self.population)
-        return fronts[0] if fronts else []
+        return remove_duplicates(fronts[0]) if fronts else []
 
     # Run the NSGA-II evolution process
     def run(self, callback: Callable = None) -> List[MOIndividual]:
